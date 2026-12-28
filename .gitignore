@@ -1,0 +1,29 @@
+# Secrets — NUNCA subir para o GitHub (repo público)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_ed25519*
+id_rsa*
+
+# Dependências e artefatos gerados
+vendor/
+node_modules/
+composer.lock
+
+# Logs, cache e arquivos locais
+*.log
+*.sql
+*.dump
+.DS_Store
+Thumbs.db
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*~
+
+# Docker / local
+docker-compose.override.yml
