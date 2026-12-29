@@ -37,6 +37,10 @@ h2 { font-size: 1.15rem; }
 
 .hero { margin-bottom: 1.5rem; }
 .hero h1 { font-size: 2rem; }
+.hero-logo { display: block; width: 10rem; height: auto; margin: 0 auto 1rem; border-radius: 1rem; }
+.greeting { display: flex; align-items: center; gap: 0.6rem; }
+.greeting h1 { margin: 0; }
+.logo-small { width: 2rem; height: 2rem; border-radius: 0.5rem; flex: none; }
 
 .card {
     background: var(--card);

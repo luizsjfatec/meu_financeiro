@@ -1,6 +1,7 @@
 <?php \App\Core\View::partial('layout', 'head', ['title' => $title]); ?>
 <main class="container">
     <header class="hero">
+        <img class="hero-logo" src="/img/logo_400x400.jpg" alt="Logotipo do meu_financeiro" width="160" height="160">
         <h1>meu_financeiro</h1>
         <p>Controle financeiro pessoal: receitas, despesas, saldos e previsão — simples, no seu celular ou no computador.</p>
     </header>

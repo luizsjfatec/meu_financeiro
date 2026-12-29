@@ -1,7 +1,7 @@
 <?php \App\Core\View::partial('layout', 'head', ['title' => $title]); ?>
 <main class="container">
     <header class="topbar">
-        <h1>Olá, <?php echo e($user['nome'] ?? ''); ?></h1>
+        <div class="greeting"><img class="logo-small" src="/img/logo_small.png" alt="" aria-hidden="true" width="32" height="32"> <h1>Olá, <?php echo e($user['nome'] ?? ''); ?></h1></div>
         <p><a href="/meus-dados">Meus dados</a></p>
         <form method="post" action="/sair">
             <?php echo \App\Core\View::component('form/csrf'); ?>
