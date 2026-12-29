@@ -175,6 +175,7 @@ final class AuthController
         $code = (string) ($_GET['code'] ?? '');
         $intent = $state !== '' ? GoogleAuthService::consumeState($state) : null;
         if ($intent === null || $code === '' || !GoogleAuthService::isConfigured()) {
+            error_log('Callback Google recusado: ' . ($state === '' ? 'sem state' : ($intent === null ? 'state inválido/expirado' : ($code === '' ? 'sem code' : 'não configurado'))));
             http_response_code(400);
             View::render('errors/google_failed', [
                 'title' => 'Login com Google falhou',

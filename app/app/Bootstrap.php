@@ -27,13 +27,16 @@ if ($isProd && !$isHttps) {
 }
 
 // Sessão antes de qualquer saída. Cookie só até fechar o navegador,
-// httponly, SameSite=Strict, secure somente em HTTPS.
+// httponly, secure somente em HTTPS. SameSite=Lax (não Strict): o
+// callback do Google volta de outro site via redirecionamento GET de
+// nível superior e precisa do cookie da sessão para validar o state;
+// POSTs seguem protegidos pelo token CSRF.
 session_set_cookie_params([
     'lifetime' => 0,
     'path' => '/',
     'secure' => $isHttps,
     'httponly' => true,
-    'samesite' => 'Strict',
+    'samesite' => 'Lax',
 ]);
 session_start();
 
