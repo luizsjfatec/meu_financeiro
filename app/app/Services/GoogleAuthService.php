@@ -100,7 +100,7 @@ final class GoogleAuthService
      * Verifica assinatura (RS256 via JWKS), iss, aud e exp do id_token.
      * Devolve os claims ou null se qualquer checagem falhar.
      *
-     * @return array{sub:string, email:string, email_verified:bool, nome?:string}|null
+     * @return array{sub:string, email:string, email_verificado:bool, nome?:string}|null
      */
     public static function verifyIdToken(string $idToken): ?array
     {
@@ -130,7 +130,7 @@ final class GoogleAuthService
         return [
             'sub' => (string) $claims['sub'],
             'email' => strtolower((string) $claims['email']),
-            'email_verified' => $verified === true || $verified === 'true',
+            'email_verificado' => $verified === true || $verified === 'true',
             'nome' => isset($claims['name']) ? (string) $claims['name'] : null,
         ];
     }
