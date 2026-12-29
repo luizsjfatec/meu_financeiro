@@ -8,7 +8,7 @@ use App\Core\Auth;
 use App\Core\View;
 use App\Repositories\UserRepository;
 
-/** Tela inicial pública e área autenticada (botões de acesso rápido — fake, por ora). */
+/** Tela inicial pública e área autenticada (menu + acesso rápido — destinos ainda fake, por ora). */
 final class HomeController
 {
     public function landing(): void

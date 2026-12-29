@@ -32,6 +32,11 @@ body {
     .container { max-width: 42rem; padding: 2rem 1.5rem; }
 }
 
+/* Home: o menu desktop precisa de mais largura que as telas de formulário. */
+@media (min-width: 48rem) {
+    .container--home { max-width: 80rem; }
+}
+
 h1 { font-size: 1.5rem; margin: 0.5rem 0 1rem; }
 h2 { font-size: 1.15rem; }
 
@@ -100,9 +105,82 @@ form .btn { width: 100%; }
 
 .actions { display: grid; gap: 0.5rem; }
 
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.topbar form { margin: 0; }
-.topbar .btn { width: auto; }
+.topbar { display: flex; align-items: center; gap: 1rem; flex-wrap: nowrap; }
+.topbar-start { display: flex; align-items: center; gap: 0.6rem; min-width: 0; flex: 1 1 auto; }
+.topbar-start .greeting-title { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Botão "hambúrguer": três listras brancas sobre fundo primário. */
+.hamburger {
+    display: inline-flex; flex-direction: column; justify-content: center; gap: 5px;
+    width: 2.75rem; height: 2.75rem; padding: 0 0.75rem; flex: none;
+    background: var(--primary); border: 0; border-radius: 0.5rem; cursor: pointer;
+}
+.hamburger span { display: block; width: 100%; height: 3px; background: #fff; border-radius: 2px; }
+
+/* --- Menu mobile (drawer) --- */
+.mobile-menu-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 20, 30, 0.45); z-index: 50; }
+.mobile-menu-backdrop.is-open { display: block; }
+.mobile-menu {
+    display: none; position: fixed; top: 0; left: 0; bottom: 0;
+    width: min(20rem, 85vw); background: var(--card); z-index: 60;
+    padding: 1rem; overflow-y: auto; box-shadow: 0 0 2rem rgba(0, 0, 0, 0.25);
+}
+.mobile-menu.is-open { display: block; }
+body.menu-open { overflow: hidden; }
+.mobile-menu-header { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem; }
+.mobile-menu-title { font-weight: 700; flex: 1 1 auto; }
+.mobile-menu-close {
+    border: 0; background: transparent; font: inherit; font-size: 1.5rem; line-height: 1;
+    cursor: pointer; padding: 0.25rem 0.5rem; border-radius: 0.5rem;
+}
+.mobile-menu-list { list-style: none; margin: 0; padding: 0; }
+.mobile-menu-separator { border-top: 1px solid var(--border); margin: 0.6rem 0; }
+.mobile-menu-item {
+    display: flex; width: 100%; padding: 0.8rem 0.75rem;
+    background: transparent; border: 0; border-radius: 0.5rem;
+    color: inherit; font: inherit; font-weight: 600; text-align: left;
+    text-decoration: none; cursor: pointer; box-sizing: border-box;
+}
+.mobile-menu-item:hover, .mobile-menu-item:focus-visible { background: #eef2f8; }
+.mobile-menu-logout-form { margin: 0; }
+
+/* --- Menu desktop --- */
+.desktop-nav { display: none; }
+.desktop-nav-list { display: flex; align-items: center; gap: 0.25rem; list-style: none; margin: 0; padding: 0; }
+.desktop-nav-item { position: relative; }
+.desktop-nav-link, .desktop-nav-toggle {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    padding: 0.55rem 0.7rem; border: 0; border-radius: 0.5rem;
+    background: transparent; color: inherit; font: inherit; font-weight: 600;
+    text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+.desktop-nav-link:hover, .desktop-nav-link:focus-visible,
+.desktop-nav-toggle:hover, .desktop-nav-toggle:focus-visible { background: #e9edf3; }
+.desktop-nav-toggle .chevron { transition: transform 0.15s ease; font-size: 0.8em; }
+.desktop-nav-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.desktop-nav-logout-form { margin: 0; }
+.desktop-submenu {
+    display: none; position: absolute; top: calc(100% + 0.35rem); left: 0;
+    min-width: 13rem; margin: 0; padding: 0.5rem; list-style: none;
+    background: var(--card); border: 1px solid var(--border); border-radius: 0.75rem;
+    box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.12); z-index: 20;
+}
+.desktop-nav-item--align-right .desktop-submenu { left: auto; right: 0; }
+.desktop-nav-item.is-open .desktop-submenu { display: grid; gap: 0.15rem; }
+.desktop-submenu-item {
+    display: block; width: 100%; padding: 0.6rem 0.7rem; box-sizing: border-box;
+    background: transparent; border: 0; border-radius: 0.5rem;
+    color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.desktop-submenu-item:hover, .desktop-submenu-item:focus-visible { background: #eef2f8; }
+
+@media (min-width: 48rem) {
+    .desktop-nav { display: block; margin-left: auto; flex: none; }
+    .hamburger { display: none; }
+}
+/* JS: se os 6 itens não couberem (inclusive com zoom), volta ao menu mobile. */
+.topbar--mobile-forced .desktop-nav { display: none; }
+.topbar--mobile-forced .hamburger { display: inline-flex; }
 
 .quick-grid {
     display: grid;
@@ -111,6 +189,9 @@ form .btn { width: 100%; }
 }
 @media (min-width: 40rem) {
     .quick-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 48rem) {
+    .quick-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
 .quick-card {

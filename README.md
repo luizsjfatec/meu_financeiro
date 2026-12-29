@@ -16,8 +16,10 @@ Autenticação completa e testada no container:
 - **"Meus dados"** (`/meus-dados`): definir/alterar senha, trocar e-mail de
   registro (desvincula do Google e encerra a sessão), vincular/desvincular
   Google (vínculo só para `@gmail.com`).
-- Tela inicial pública (`/`) e home pós-login (`/home`) com botões de acesso
-  rápido ainda fictícios — as telas reais de finanças entram nas próximas fases.
+- Tela inicial pública (`/`) e home pós-login (`/home`) com menu mobile
+  (drawer) / menu desktop com submenus e apenas 3 botões de acesso rápido
+  ainda fictícios (Novo Lançamento, Saldos, Fluxo de Caixa) — as telas
+  reais de finanças entram nas próximas fases.
 - Branding: logotipo na tela inicial e na home, favicon e `site.webmanifest`.
 
 Schema de autenticação em `docs/sql/001_autenticacao.sql` (aplicado à mão no

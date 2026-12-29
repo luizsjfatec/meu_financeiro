@@ -96,6 +96,19 @@ delegados no `document` — sem `on*` inline nos elementos:
 | `input` / `blur` (capture) | `handleTyping` → `handleBlur` | campo com `data-validityrule` é despachado para o mapa `validators[regra]`; erro exibido em elemento `<id>Error`, com mensagem de `data-errormessage` |
 | `submit` | `handleSubmit` | `preventDefault()`; form com `data-form` é despachado para `submitHandlers[formType](form, formArea)`, onde `formArea` é `div_<formType>` |
 
+- **Navegação da home** (implementada em 29/12/2026, em
+  `Views/home/index.php` + `App.initNavigation()`): barra superior só com
+  hambúrguer, ícone e saudação. O drawer mobile e os submenus desktop
+  (`Lançamentos`, `Cadastro`, `Relatórios`) são alternados por
+  `data-action="toggle-mobile-menu"` / `"toggle-desktop-submenu"` /
+  `"close-mobile-menu"`, fechando por clique fora e `Escape`. O CSS usa
+  `min-width: 48rem` para o menu desktop, mas `checkDesktopNavFit()`
+  mede a largura intrínseca da saudação + dos 6 itens (clonando fora da
+  tela, pois o `flex` truncaria a saudação) e aplica
+  `.topbar--mobile-forced` quando não couberem — inclusive com zoom
+  (`resize`/`ResizeObserver`/`document.fonts.ready`). Itens fake usam
+  `data-action="em-breve"`; só Meus Dados (`/meus-dados`) e Sair
+  (POST `/sair` com CSRF, formulário em cada menu) são reais.
 - Validação client-side é apenas UX: `required`/`minlength`/`maxlength` do
   navegador cobrem o básico; o JS trata o que o navegador não cobre
   (ex.: complexidade de senha, confirmação). **O Service valida de novo no

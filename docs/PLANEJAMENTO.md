@@ -2,8 +2,9 @@
 
 > Documento humano de requisitos e planejamento. Atualizado em 29/12/2026
 > (autenticação completa: e-mail/senha com confirmação bloqueante e Google
-> OAuth testado de ponta a ponta; home ainda com botões fictícios de
-> acesso rápido). Requisitos: mobile-first, autenticação, fluxo
+> OAuth testado de ponta a ponta; home com menus mobile/desktop e apenas
+> 3 botões fictícios de acesso rápido). Requisitos: mobile-first,
+> autenticação, fluxo
 > de caixa, cartões de crédito, categorias em 2 níveis e lançamento rápido.
 > Detalhes técnicos (schema, decisões de implementação) vivem em
 > `../app/doc/ARQUITETURA.md` — não duplicar as duas coisas.
@@ -108,6 +109,32 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
       (`RESEND_*` — ver `.env.example`), nunca com credencial hardcoded.
       Não é SMTP. Em dev a API envia e-mail real: testar só com o próprio
       endereço.
+
+### 2.3 Home: navegação e acesso rápido
+
+- [x] Layout da home implementado em 29/12/2026. A barra superior tem
+      apenas o ícone e a saudação "Olá, `nome`"; **Meus Dados** e **Sair**
+      saíram da barra e passaram para os menus.
+- [x] **Menu mobile:** botão hambúrguer (três listras) à esquerda do
+      ícone da aplicação abre um drawer com: Home · Novo Lançamento,
+      Lançamentos/Histórico · Saldos, Fluxo Caixa, Cartões/Faturas ·
+      Contas Bancárias, Cartões, Categorias, Recorrentes · Meus Dados,
+      Sair (separadores entre os grupos).
+- [x] **Menu desktop:** à direita da saudação — Home · Lançamentos
+      (Novo/Histórico/Recorrentes) · Cadastro (Contas/Cartões/Categorias)
+      · Relatórios (Saldos/Fluxo de Caixa/Faturas de Cartões) · Meus
+      Dados · Sair. Clique abre o submenu; item sem segundo nível vai
+      direto ao endpoint.
+- [x] Se os 6 itens de topo não couberem na largura disponível — inclusive
+      ao aumentar/reduzir o zoom — exibe-se o menu mobile em vez do
+      desktop.
+- [x] Acesso rápido na tela inicial com **só 3 botões** (acesso mais
+      rápido): Novo Lançamento, Saldos e Fluxo de Caixa. Todos os
+      destinos de menu e de acesso rápido são fictícios por ora, exceto
+      **Meus Dados** e **Sair**, que já têm endpoint.
+- [ ] Ideia registrada (a refinar na implementação): **Saldos** será um
+      resumo com janelas hoje / 30 dias / 60 dias / 90 dias; **Fluxo de
+      Caixa** será um relatório dia a dia.
 
 ## 3. Objetivo principal: fluxo de caixa passado e futuro
 
@@ -220,8 +247,9 @@ relatórios avançados.
       e-mail bloqueante e reset de senha, Resend via API) e **Google
       OAuth real** (state, troca de código, verificação JWKS local, fusão
       de conta) — **feito e testado** em 29/12/2026, com tela inicial
-      pública, "Meus dados" e home pós-login com botões fictícios de
-      acesso rápido (item 2.1). Schema de autenticação em
+      pública, "Meus dados" e home pós-login com menus
+      mobile/desktop e 3 botões fictícios de acesso rápido (itens 2.1
+      e 2.3). Schema de autenticação em
       `docs/sql/001_autenticacao.sql`.
 3. [ ] Definir o schema inicial do banco — em `app/doc/ARQUITETURA.md`.
 4. [ ] Categorias em 2 níveis (tela própria) + CRUD de lançamentos com valor
