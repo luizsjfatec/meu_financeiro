@@ -39,7 +39,7 @@ final class View
     {
         $file = self::$viewsDir . '/components/' . $component . '.php';
         if (!is_file($file)) {
-            throw new RuntimeException("Componente não encontrado: {$name}");
+            throw new RuntimeException("Componente não encontrado: {$component}");
         }
         extract($data, EXTR_SKIP);
         ob_start();
@@ -52,7 +52,7 @@ final class View
     {
         $file = self::$viewsDir . '/' . $module . '/partials/' . $partialName . '.php';
         if (!is_file($file)) {
-            throw new RuntimeException("Partial não encontrado: {$module}/{$name}");
+            throw new RuntimeException("Partial não encontrado: {$module}/{$partialName}");
         }
         extract($data, EXTR_SKIP);
         require $file;

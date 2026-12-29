@@ -1,8 +1,9 @@
 # Planejamento — meu_financeiro
 
 > Documento humano de requisitos e planejamento. Atualizado em 29/12/2026
-> (tela inicial + registro/login por e-mail/senha implementados; Google
-> OAuth apenas preparado). Requisitos: mobile-first, autenticação, fluxo
+> (autenticação completa: e-mail/senha com confirmação bloqueante e Google
+> OAuth testado de ponta a ponta; home ainda com botões fictícios de
+> acesso rápido). Requisitos: mobile-first, autenticação, fluxo
 > de caixa, cartões de crédito, categorias em 2 níveis e lançamento rápido.
 > Detalhes técnicos (schema, decisões de implementação) vivem em
 > `../app/doc/ARQUITETURA.md` — não duplicar as duas coisas.
@@ -49,18 +50,17 @@ isolados por usuário autenticado.
 
 ### 2.1 Autenticação via Google (OAuth 2.0)
 
-O que precisa ser feito no ambiente Google, antes de implementar:
+Ambiente Google e fluxo implementados em 29/12/2026 e testados de ponta a
+ponta no navegador (login e vínculo). Detalhes técnicos em
+`../app/doc/ARQUITETURA.md` (fluxo OAuth sem SDK, verificação do
+`id_token` contra o JWKS do Google).
 
-- [ ] Criar um projeto no Google Cloud Console e configurar a tela de
-      consentimento OAuth (tipo *External*), incluindo nome, e-mail de suporte
-      e domínios autorizados.
-- [ ] Criar um **OAuth 2.0 Client ID do tipo "Web application"** e registrar
-      a *Authorized redirect URI* exata usada pela aplicação (a URL do
-      callback). A URI precisa ser registrada exatamente como a aplicação
-      chama — qualquer diferença de host, porta ou caminho quebra o login.
-- [ ] No início, a aplicação responde em `localhost` (ex.: `http://localhost:8082/...`,
-      conforme `APP_URL`): registrar essa URI de callback local no console
-      Google e usar apenas o caminho de callback já definido na aplicação.
+- [x] Projeto no Google Cloud Console e tela de consentimento OAuth
+      (tipo *External*) configurados.
+- [x] **OAuth 2.0 Client ID do tipo "Web application"** criado, com a
+      *Authorized redirect URI* local registrada exatamente como a aplicação
+      chama (`http://localhost:8082/auth/google/callback`, derivada de
+      `APP_URL`).
 - [ ] Quando houver URL pública, registrar **também** a URI HTTPS pública
       (nunca substituir a local sem atualizar a aplicação) e trocar o
       `APP_URL` do ambiente — a URI de callback é derivada de `APP_URL`,
@@ -69,27 +69,25 @@ O que precisa ser feito no ambiente Google, antes de implementar:
       cadastrados como usuários de teste conseguem entrar, e o Google exibe
       aviso de app não verificado. Publicar/submeter o app é passo posterior,
       quando a URL pública existir.
-- [ ] Solicitar apenas os escopos mínimos: `openid`, `email` e `profile`
-      (identidade). Não é Gmail nem acesso a arquivos — nada de escopos
-      sensíveis sem necessidade.
-- [ ] Guardar `GOOGLE_OAUTH_CLIENT_ID` e `GOOGLE_OAUTH_CLIENT_SECRET` **só
-      em variáveis de ambiente** (`.env` local / ambiente do container),
-      nunca no código nem em docs versionados. Ver placeholders em
-      `.env.example`.
+- [x] Escopos mínimos solicitados: `openid`, `email` e `profile`
+      (identidade). Nada de Gmail nem acesso a arquivos.
+- [x] `GOOGLE_OAUTH_CLIENT_ID` e `GOOGLE_OAUTH_CLIENT_SECRET` só em
+      variáveis de ambiente (`.env` local / ambiente do container), nunca
+      no código nem em docs versionados. Ver placeholders em `.env.example`.
 - [x] Caminho do callback fixado nesta fase: `/auth/google/callback`
       (derivada de `APP_URL`; ver `GoogleAuthService`).
 - [x] Regra de vínculo de conta — **decidido em 29/12/2026: fusão em
       qualquer direção**. Se o e-mail do Google já existe como cadastro
       por senha, vira uma só conta (o `sub` do Google é vinculado ao
-      usuário existente; contas novas nascem confirmadas). Regra já
-      implementada em `AuthService::handleGoogleIdentity` /
-      `linkGoogleAccount`, pronta para o callback OAuth.
+      usuário existente; contas novas nascem confirmadas). Implementado
+      em `AuthService::handleGoogleIdentity` / `linkGoogleAccount` e
+      exercido pelo callback OAuth real.
 - [x] **Tela "Meus dados"** (`/meus-dados`): definir/alterar senha,
       trocar o e-mail de registro (com aviso de desvinculação do
       Google quando vinculado; novo e-mail nasce não confirmado e a
       sessão é encerrada), desvincular o Google (só com senha
-      cadastrada) e vincular o Google (só para e-mail @gmail.com).
-      O início do vínculo manual segue preparado (503 sem credenciais).
+      cadastrada) e vincular o Google (só para e-mail @gmail.com, fluxo
+      OAuth real com `state` na sessão).
 
 ### 2.2 Cadastro por e-mail/senha
 
@@ -104,11 +102,12 @@ O que precisa ser feito no ambiente Google, antes de implementar:
       e-mail existe).
 - [x] Senhas guardadas apenas com hash (`password_hash`), nunca em texto
       claro; tokens guardados apenas com hash.
-- [ ] Envio de e-mail via **Resend, por API HTTPS** (decidido em
-      2026-12-28: conta criada, teste de API ok e domínio configurado na
-      Cloudflare), por variáveis de ambiente (`RESEND_*` — ver
-      `.env.example`), nunca com credencial hardcoded. Não é SMTP. Em dev a
-      API envia e-mail real: testar só com o próprio endereço.
+- [x] Envio de e-mail via **Resend, por API HTTPS** (decidido em
+      2026-12-28: conta criada, teste de API ok e domínio `lsoares.dev.br`
+      configurado na Cloudflare/Resend), por variáveis de ambiente
+      (`RESEND_*` — ver `.env.example`), nunca com credencial hardcoded.
+      Não é SMTP. Em dev a API envia e-mail real: testar só com o próprio
+      endereço.
 
 ## 3. Objetivo principal: fluxo de caixa passado e futuro
 
@@ -217,12 +216,12 @@ relatórios avançados.
 
 1. [ ] Montar o `container/` (Apache + PHP 8.4 + Postgres) e validar uma
       página "olá, mundo".
-2. [~] Autenticação: cadastro/login por e-mail/senha (confirmação de e-mail
-      e reset de senha, Resend via API) — **feito** em 29/12/2026, com
-      tela inicial pública e home pós-login com botões fictícios de
-      acesso rápido. Google OAuth apenas **preparado** (rotas, callback
-      fixado, escopos e guarda sem credenciais) — fluxo real pendente
-      de estudo e credenciais (item 2.1). Schema de autenticação em
+2. [x] Autenticação: cadastro/login por e-mail/senha (confirmação de
+      e-mail bloqueante e reset de senha, Resend via API) e **Google
+      OAuth real** (state, troca de código, verificação JWKS local, fusão
+      de conta) — **feito e testado** em 29/12/2026, com tela inicial
+      pública, "Meus dados" e home pós-login com botões fictícios de
+      acesso rápido (item 2.1). Schema de autenticação em
       `docs/sql/001_autenticacao.sql`.
 3. [ ] Definir o schema inicial do banco — em `app/doc/ARQUITETURA.md`.
 4. [ ] Categorias em 2 níveis (tela própria) + CRUD de lançamentos com valor
@@ -236,12 +235,11 @@ relatórios avançados.
 
 ## Pendente de decisão do usuário
 
-- Google: fluxo OAuth real (troca de código/token, leitura de perfil) —
-  callback e vínculo provisório já fixados acima; pendente estudo +
-  credenciais no Google Cloud Console. Reavaliar vínculo/bloqueio antes
-  de produção.
-- E-mail: Resend (API) já decidido e domínio configurado; pendente só
-  definir `RESEND_FROM` e o endereço de teste em dev (a API envia e-mail real).
+- Google: fluxo OAuth real implementado e testado com a URI local. Ao
+  publicar (URL pública), registrar a URI HTTPS e submeter/publicar o
+  app no Google Cloud; reavaliar vínculo/bloqueio antes de produção.
+- E-mail: Resend (API) implementado e domínio configurado; em dev a API
+  envia e-mail real — testes só com o próprio endereço.
 - Contas: formato(s) de extrato, saldo guardado ou calculado, conciliação
   contra duplicidade.
 - Recorrentes: *x* meses padrão, detecção manual ou automática e critérios.

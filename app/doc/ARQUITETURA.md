@@ -41,7 +41,9 @@ app/
     .htaccess             # rewrite de tudo (exceto arquivo/dir existente)
                           # para index.php — exige mod_rewrite + AllowOverride All
     js/App.js             # único JS da app (ver "Front-end")
-    css/  img/
+    css/  img/            # logotipos, favicons e ícone do Google (google-g.svg)
+    site.webmanifest      # manifest PWA (ícones android-chrome 192/512;
+                          # favicon e apple-touch-icon no partial layout/head)
   app/
     Bootstrap.php         # display_errors se APP_ENV=dev; sessão; autoload
     autoload.php           # spl_autoload_register: namespace -> caminho do arquivo
@@ -72,17 +74,16 @@ concatenação de strings (`geral.php`, `telabase.php`, `Views/login/login.php`)
    **antes** de qualquer saída.
 2. Rotas registradas explicitamente em `index.php` como
    `$router->get|post('/caminho', [Controller::class, 'metodo'])` e despachadas
-   por método + caminho exato (sem parâmetros de rota, sem 404 — em falta,
-   nada é executado). **Lacuna a corrigir:** responder 404/405 e restringir
-   rotas por autenticação (middleware/guard), ausentes no rascunho.
+   por método + caminho exato (sem parâmetros de rota). O `Router` responde
+   **404/405** e as rotas protegidas usam o guard `Auth::requireAuth()`.
 3. Controller instancia o Service, passa os dados brutos e, se houver erro,
    renderiza a view com `errors` + `old`; se sucesso, renderiza a view de
    sucesso. `View::render()` faz `extract($data)` + `require` (eco, não
    retorno — o `return` no Controller do rascunho é ineficaz).
 4. `View::component()` usa buffer de saída e **retorna** a string do
    componente; `View::partial()` inclui o fragmento. Componentes recebem
-   parâmetros por array e devem escapar saída (`form/input.php` escapa;
-   `form/button.php` do rascunho **não escapa** — corrigir ao adotar).
+   parâmetros por array e escapam a saída com `e()` (ex.: `form/input.php`,
+   `form/button.php`, `google_button.php` — ícone oficial do "G" + texto).
 
 ### Front-end: `public/js/App.js` (delegação por `data-*`)
 
@@ -122,14 +123,15 @@ delegados no `document` — sem `on*` inline nos elementos:
 ### Sessão, CSRF e autenticação
 
 - Sessão iniciada no `Bootstrap`, cookie `lifetime` até fechar o navegador,
-  `httponly`, `SameSite=Strict`, `secure` somente em HTTPS; em `PROD` sem
-  HTTPS o rascunho aborta — manter a exigência, mas o container de dev roda
-  em HTTP (`localhost:8082`), logo `APP_ENV=dev` (nunca `prod` no dev).
+  `httponly`, `SameSite=Lax`, `secure` somente em HTTPS; em `PROD` sem
+  HTTPS o app aborta — o container de dev roda em HTTP (`localhost:8082`),
+  logo `APP_ENV=dev` (nunca `prod` no dev). `Lax` (não `Strict`) porque o
+  callback do Google volta de outro site via redirecionamento GET de nível
+  superior e precisa do cookie da sessão para validar o `state`; os POSTs
+  seguem protegidos pelo token CSRF.
 - CSRF: token `bin2hex(random_bytes(32))` na sessão, emitido pelo componente
-  `form/csrf.php` e por `<meta name="csrf">`. **Lacuna crítica:** o rascunho
-  nunca validava o token no Controller/Service — validar em todo POST antes
-  de processar, e regenerar o id de sessão no login (no rascunho estava
-  comentado).
+  `form/csrf.php` e por `<meta name="csrf">`. Validado em **todo POST**
+  pelo `Router` antes do dispatch, e o id de sessão é regenerado no login.
 
 ## Schema inicial
 
@@ -191,7 +193,7 @@ Decisões já assumidas (confirmar no planejamento):
 - Toda tabela de dados pertence a um `usuario_id`: dados isolados por
   usuário autenticado.
 
-## Autenticação (implementada em 29/12/2026, exceto Google real)
+## Autenticação (implementada e testada em 29/12/2026)
 
 - **E-mail/senha:** cadastro (`/cadastro`), login (`/login`), logout
   (`POST /sair`), confirmação de e-mail (`GET /confirmar-email?token=...`,
@@ -213,18 +215,25 @@ Decisões já assumidas (confirmar no planejamento):
   `RESEND_FROM_NAME` — sem SMTP. Em dev a API envia e-mail real, então
   testes só com endereço próprio. Se o Resend não estiver configurado,
   o cadastro/reset prosseguem e o envio é pulado com aviso no log.
-- **Google (preparado, não implementado):** `GoogleAuthService` fixa
+- **Google (OAuth 2.0 implementado, sem SDK):** `GoogleAuthService` fixa
   callback `/auth/google/callback` (derivada de `APP_URL`), escopos
   `openid email profile` e guarda `isConfigured()` (placeholders contam
-  como não configurado). Rotas `/auth/google` e
-  `/auth/google/callback` respondem com aviso de preparação — falta a
-  troca de código/token e a leitura do perfil (estudo pendente do
-  usuário). **Fusão decidida em 29/12/2026** (qualquer direção, uma
-  só conta): `AuthService::handleGoogleIdentity` (login/criação via
+  como não configurado; sem credenciais, 503). Fluxo: `startFlow()`
+  gera `state` na sessão (uso único, 10 min) e redireciona para a
+  autorização; o callback valida o state, troca o `code` por `id_token`
+  (`exchangeCode`) e verifica a assinatura **localmente contra o JWKS
+  do Google** (`verifyIdToken`: RS256, `iss`/`aud`/`exp`), sem confiar no
+  payload sem validar. A intenção guardada na sessão despacha o
+  callback: `login` → `AuthService::handleGoogleIdentity` ou `vincular`
+  → `linkGoogleAccount` ("Meus dados"). Falhas viram a view genérica
+  `errors/google_failed`. **Fusão decidida em 29/12/2026** (qualquer
+  direção, uma só conta): `handleGoogleIdentity` (login/criação via
   Google; e-mail de conta por senha recebe o vínculo do `sub`) e
   `linkGoogleAccount` (vínculo manual, só @gmail.com e mesmo e-mail).
   Credenciais só em `GOOGLE_OAUTH_CLIENT_ID` /
-  `GOOGLE_OAUTH_CLIENT_SECRET` do ambiente.
+  `GOOGLE_OAUTH_CLIENT_SECRET` do ambiente. Login testado de ponta a
+  ponta no navegador em 29/12/2026 (client Web no Google Cloud com a
+  URI local registrada).
 - **Meus dados** (`/meus-dados`, `ProfileController`): definir/alterar
   senha (exige a atual se já houver), trocar o e-mail de registro
   (desvincula o Google se houver — com aviso na tela; exige senha
@@ -272,8 +281,9 @@ O padrão acima fixa decisões que o `container/` precisa respeitar (detalhe em
 ## Pendente
 
 - [x] Schema de autenticação decidido e aplicado (`docs/sql/001_autenticacao.sql`);
-      autenticação por e-mail/senha implementada (CSRF, 404/405, guard,
-      regeneração de sessão no login). Google OAuth: só preparado.
+      autenticação por e-mail/senha e **Google OAuth implementados e
+      testados** (CSRF, 404/405, guard, regeneração de sessão no login,
+      fusão de conta, "Meus dados").
 - [ ] Confirmar schema das demais tabelas (saldo de conta guardado vs.
       calculado, parcelas/faturas, recorrências, tipo em categorias).
 - [ ] Migrations: SQL manual versionado em `docs/sql/` (001 aplicado
