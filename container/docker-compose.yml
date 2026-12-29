@@ -1,0 +1,53 @@
+# meu_financeiro — Apache + PHP 8.4 + PostgreSQL 16, só para esta aplicação.
+# Subir SEMPRE a partir de container/, com o .env da raiz:
+#   cp ../.env.example ../.env   # depois preencha localmente
+#   docker compose --env-file ../.env up --build
+# O --env-file é necessário: ele alimenta a interpolação do serviço db
+# (${DB_NAME}/${DB_USER}/${DB_PASSWORD}) e o env_file do serviço web.
+# Portas no host: web 8082 (8081 está ocupada localmente), Postgres 5433.
+# Migrations são SQL manual, aplicadas à mão contra o db — sem auto-migrate.
+name: meu_financeiro
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: meu_financeiro-web:dev
+    ports:
+      - "8082:80"
+    volumes:
+      # Código fora do DocumentRoot: o Apache serve só app/public.
+      # Sem vendor/ por enquanto (nenhuma dependência Composer ainda).
+      - ../app:/var/www/html/app
+    env_file:
+      - ../.env
+    environment:
+      # Dentro da rede Docker o db é sempre "db:5432", mesmo que o .env
+      # local use outra porta no host. environment tem precedência sobre env_file.
+      DB_HOST: db
+      DB_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      # Bind mount em db-data/postgres/ na raiz do repo (conteúdo fora do
+      # git; a pasta-mãe existe com .gitkeep). Sem volume nomeado gerenciado
+      # pelo Docker: os dados ficam onde dá para ver/apagar à mão. O
+      # subdiretório é necessário: o initdb recusa pasta não vazia (ex.:
+      # .gitkeep) como diretório de dados.
+      - ../db-data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10

@@ -27,3 +27,8 @@ Thumbs.db
 
 # Docker / local
 docker-compose.override.yml
+
+# Dados do Postgres (bind mount ../db-data no container/): só a pasta é
+# versionada (via .gitkeep); o conteúdo nunca sobe para o GitHub.
+db-data/*
+!db-data/.gitkeep

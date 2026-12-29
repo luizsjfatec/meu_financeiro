@@ -26,7 +26,7 @@ Um único repositório (app + container): o container é parte do ambiente de de
 - Desenvolvimento/teste primário: Docker nesta máquina (`container/`), PHP 8.4 + Postgres.
 - Máquina B (`ssh fitserver`, PHP 8.4.16, Apache): staging/teste ocasional, não loop de desenvolvimento.
 - Máquina local tem PHP 7.4 — **não** usar para validar este projeto.
-- Portas locais já ocupadas (80, 443, 5432, 8080): usar, ex., web `8081` e Postgres `5433` no host.
+- Portas locais já ocupadas (80, 443, 5432, 8080, 8081 — Tabby): usar web `8082` e Postgres `5433` no host.
 
 ## Fluxo de trabalho
 

@@ -8,7 +8,24 @@ Código PHP 8.4 da aplicação. Ler também o `../AGENTS.md` (raiz).
 - Banco: PostgreSQL via PDO (`pdo_pgsql`), sempre com prepared statements — nunca concatenar entrada do usuário em SQL.
 - Configuração só por variáveis de ambiente (`.env` na raiz / ambiente do container). Nenhuma senha, host real de produção ou chave hardcoded — nem em comentários.
 - Entrada de usuário: validar e sanitizar; saída: escapar (HTML/JS conforme o contexto).
-- Estrutura inicial sugerida: `public/` (ponto de entrada web), `src/` (classes), `config/` (leitura de env). Ajustar conforme o desenho em `doc/`.
+- Estrutura adotada (ver `doc/ARQUITETURA.md`): `public/` (DocumentRoot —
+  `index.php` front controller, `.htaccess`, `js/App.js`), `app/` (`Bootstrap.php`,
+  `autoload.php`, `Core/`, `Controllers/`, `Services/`, `Repositories/`, `Views/`),
+  `doc/`. Sem pasta `src/`/`config/` separada.
+- Fluxo: `Router` (método + caminho) → `Controller` fino → `Service` (validação
+  e regra de negócio; retorna `success`/`errors`/`old`) → `Repository` (PDO,
+  prepared statements). Views via `Core\View::render()` (página),
+  `::component()` (retorna string) e `::partial()` (fragmento em
+  `Views/<modulo>/partials/`). Não usar funções que montam HTML por
+  concatenação de strings nem `on*` inline.
+- Front-end: um único `public/js/App.js` com listeners delegados e despacho
+  por `data-*` (`data-action`/`data-group`, `data-form`, `data-validityrule`).
+  Validação client-side é só UX — o Service valida de novo no servidor.
+  CSS base mobile-first.
+- Sessão/CSRF: sessão no `Bootstrap` antes de qualquer saída; validar o token
+  CSRF em todo POST e regenerar o id de sessão no login.
+- Nomes de variáveis de ambiente deste projeto prevalecem: `DB_PASSWORD`,
+  `APP_ENV` (não `DB_PASS`/`AMBIENTE` do rascunho `academia`).
 
 ## Documentação técnica
 
