@@ -95,10 +95,6 @@ final class ProfileController
             View::render('errors/google_unavailable', ['title' => 'Login com Google indisponível']);
             return;
         }
-        // TODO (estudo pendente): state na sessão + redirect para
-        // GoogleAuthService::authorizationUrl($state); no callback,
-        // chamar AuthService::linkGoogleAccount() com o subject verificado.
-        http_response_code(501);
-        View::render('errors/google_unavailable', ['title' => 'Vínculo com Google em preparação']);
+        Auth::redirect(GoogleAuthService::startFlow('vincular'));
     }
 }

@@ -147,9 +147,12 @@ final class AuthController
         ]);
     }
 
-    /** Início do Google OAuth — preparado: sem credenciais, mostra aviso em vez de falhar. */
+    /** Início do login com o Google: state na sessão + redirect para a autorização. */
     public function googleStart(): void
     {
+        if (Auth::isLoggedIn()) {
+            Auth::redirect('/home');
+        }
         if (!GoogleAuthService::isConfigured()) {
             http_response_code(503);
             View::render('errors/google_unavailable', [
@@ -157,16 +160,63 @@ final class AuthController
             ]);
             return;
         }
-        // TODO (estudo pendente): gerar state, guardar na sessão e redirecionar
-        // para GoogleAuthService::authorizationUrl($state).
-        http_response_code(501);
-        View::render('errors/google_unavailable', ['title' => 'Login com Google em preparação']);
+        Auth::redirect(GoogleAuthService::startFlow('login'));
     }
 
-    /** Callback do Google OAuth — preparado: troca de código/token ainda não implementada. */
+    /**
+     * Callback do Google: valida state, troca o code por id_token,
+     * verifica a assinatura e despacha por intenção: login
+     * (AuthService::handleGoogleIdentity — cria ou funde a conta) ou
+     * vínculo manual ("Meus dados", linkGoogleAccount).
+     */
     public function googleCallback(): void
     {
-        http_response_code(501);
-        View::render('errors/google_unavailable', ['title' => 'Login com Google em preparação']);
+        $state = (string) ($_GET['state'] ?? '');
+        $code = (string) ($_GET['code'] ?? '');
+        $intent = $state !== '' ? GoogleAuthService::consumeState($state) : null;
+        if ($intent === null || $code === '' || !GoogleAuthService::isConfigured()) {
+            http_response_code(400);
+            View::render('errors/google_failed', [
+                'title' => 'Login com Google falhou',
+                'message' => 'A solicitação expirou ou foi cancelada. Tente novamente.',
+            ]);
+            return;
+        }
+        $idToken = GoogleAuthService::exchangeCode($code);
+        $profile = $idToken !== null ? GoogleAuthService::verifyIdToken($idToken) : null;
+        if ($profile === null) {
+            http_response_code(400);
+            View::render('errors/google_failed', [
+                'title' => 'Login com Google falhou',
+                'message' => 'Não foi possível validar a resposta do Google. Tente novamente.',
+            ]);
+            return;
+        }
+        if ($intent === 'vincular') {
+            if (!Auth::isLoggedIn()) {
+                Auth::redirect('/login');
+            }
+            $result = (new AuthService())->linkGoogleAccount(
+                (int) Auth::userId(), $profile['sub'], $profile['email']
+            );
+            if ($result['success']) {
+                Auth::redirect('/meus-dados');
+            }
+            http_response_code(400);
+            View::render('errors/google_failed', [
+                'title' => 'Vínculo com o Google falhou',
+                'message' => $result['errors']['google'] ?? 'Não foi possível vincular esta conta do Google.',
+            ]);
+            return;
+        }
+        $result = (new AuthService())->handleGoogleIdentity($profile);
+        if ($result['success']) {
+            Auth::redirect('/home');
+        }
+        http_response_code(400);
+        View::render('errors/google_failed', [
+            'title' => 'Login com Google falhou',
+            'message' => $result['errors']['google'] ?? 'Não foi possível entrar com o Google.',
+        ]);
     }
 }

@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+# Pasta de segredos locais (chaves, client_secret.json, prints do
+# Google Cloud Console): NUNCA versionar. Só o diretório existe no disco.
+secrets/
 *.pem
 *.key
 id_ed25519*
