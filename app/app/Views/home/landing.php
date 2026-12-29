@@ -13,7 +13,7 @@
             <a class="btn btn-secondary" href="/login">Entrar</a>
         </p>
         <?php if (!empty($googleConfigured)): ?>
-            <p><a class="btn btn-google" href="/auth/google">Entrar com o Google</a></p>
+            <p><?php echo \App\Core\View::component('google_button', ['href' => '/auth/google', 'label' => 'Entrar com o Google']); ?></p>
         <?php else: ?>
             <p class="muted">Login com o Google: em breve (preparado, aguardando credenciais e estudo da implementação).</p>
         <?php endif; ?>

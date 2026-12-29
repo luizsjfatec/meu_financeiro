@@ -106,7 +106,7 @@
             <?php endif; ?>
         <?php elseif ($isGmail): ?>
             <p>Seu e-mail é @gmail.com: você pode vincular sua conta Google para entrar também com ele.</p>
-            <p><a class="btn btn-google" href="/meus-dados/vincular-google">Vincular conta Google</a></p>
+            <p><?php echo \App\Core\View::component('google_button', ['href' => '/meus-dados/vincular-google', 'label' => 'Vincular conta Google']); ?></p>
         <?php else: ?>
             <p class="muted">O vínculo com o Google está disponível apenas para contas com e-mail @gmail.com.</p>
         <?php endif; ?>

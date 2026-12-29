@@ -33,7 +33,7 @@
     </form>
 
     <?php if (!empty($googleConfigured)): ?>
-        <p><a class="btn btn-google" href="/auth/google">Continuar com o Google</a></p>
+        <p><?php echo \App\Core\View::component('google_button', ['href' => '/auth/google', 'label' => 'Continuar com o Google']); ?></p>
     <?php endif; ?>
     <p>Já tem conta? <a href="/login">Entrar</a></p>
 </main>
