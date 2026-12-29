@@ -1,8 +1,9 @@
 # Planejamento — meu_financeiro
 
-> Documento humano de requisitos e planejamento. Atualizado em 28/12/2026
-> com os requisitos abaixo (mobile-first, autenticação, fluxo de caixa,
-> cartões de crédito, categorias em 2 níveis e lançamento rápido).
+> Documento humano de requisitos e planejamento. Atualizado em 29/12/2026
+> (tela inicial + registro/login por e-mail/senha implementados; Google
+> OAuth apenas preparado). Requisitos: mobile-first, autenticação, fluxo
+> de caixa, cartões de crédito, categorias em 2 níveis e lançamento rápido.
 > Detalhes técnicos (schema, decisões de implementação) vivem em
 > `../app/doc/ARQUITETURA.md` — não duplicar as duas coisas.
 
@@ -75,19 +76,33 @@ O que precisa ser feito no ambiente Google, antes de implementar:
       em variáveis de ambiente** (`.env` local / ambiente do container),
       nunca no código nem em docs versionados. Ver placeholders em
       `.env.example`.
-- [ ] Definir o caminho exato do callback (ex.: `/auth/google/callback`) e a
-      regra de vínculo de conta: se o e-mail do Google já existe como
-      cadastro por senha, as contas se fundem ou o login é recusado? (pendente)
+- [x] Caminho do callback fixado nesta fase: `/auth/google/callback`
+      (derivada de `APP_URL`; ver `GoogleAuthService`).
+- [x] Regra de vínculo de conta — **decidido em 29/12/2026: fusão em
+      qualquer direção**. Se o e-mail do Google já existe como cadastro
+      por senha, vira uma só conta (o `sub` do Google é vinculado ao
+      usuário existente; contas novas nascem confirmadas). Regra já
+      implementada em `AuthService::handleGoogleIdentity` /
+      `linkGoogleAccount`, pronta para o callback OAuth.
+- [x] **Tela "Meus dados"** (`/meus-dados`): definir/alterar senha,
+      trocar o e-mail de registro (com aviso de desvinculação do
+      Google quando vinculado; novo e-mail nasce não confirmado e a
+      sessão é encerrada), desvincular o Google (só com senha
+      cadastrada) e vincular o Google (só para e-mail @gmail.com).
+      O início do vínculo manual segue preparado (503 sem credenciais).
 
 ### 2.2 Cadastro por e-mail/senha
 
-- [ ] **Confirmação de e-mail:** ao cadastrar, enviar e-mail de confirmação
-      com link/token de uso único e prazo de validade. Definir se o login é
-      bloqueado até a confirmação.
-- [ ] **Recuperação/reset de senha:** fluxo "esqueci a senha" que envia
-      e-mail com link/token de uso único e prazo de validade, sem revelar se
-      o e-mail existe na base (resposta genérica).
-- [ ] Senhas guardadas apenas com hash (`password_hash`), nunca em texto
+- [x] **Confirmação de e-mail bloqueia o acesso** (decidido em
+      29/12/2026): ao cadastrar, token de uso único (24 h, só hash no
+      banco) e e-mail via Resend; o cadastro não faz login e o login por
+      senha é recusado até o link ser usado. Há tela de reenvio
+      (`/confirmacao/reenviar`). Contas criadas/vinculadas via Google
+      nascem confirmadas (e-mail verificado pelo Google).
+- [x] **Recuperação/reset de senha:** fluxo "esqueci a senha" com token
+      de uso único (1 h, só hash), resposta genérica (não revela se o
+      e-mail existe).
+- [x] Senhas guardadas apenas com hash (`password_hash`), nunca em texto
       claro; tokens guardados apenas com hash.
 - [ ] Envio de e-mail via **Resend, por API HTTPS** (decidido em
       2026-12-28: conta criada, teste de API ok e domínio configurado na
@@ -202,8 +217,13 @@ relatórios avançados.
 
 1. [ ] Montar o `container/` (Apache + PHP 8.4 + Postgres) e validar uma
       página "olá, mundo".
-2. [ ] Autenticação: cadastro/login por e-mail/senha (confirmação de e-mail
-      e reset de senha, Resend via API) e login via Google em `localhost` (item 2.1).
+2. [~] Autenticação: cadastro/login por e-mail/senha (confirmação de e-mail
+      e reset de senha, Resend via API) — **feito** em 29/12/2026, com
+      tela inicial pública e home pós-login com botões fictícios de
+      acesso rápido. Google OAuth apenas **preparado** (rotas, callback
+      fixado, escopos e guarda sem credenciais) — fluxo real pendente
+      de estudo e credenciais (item 2.1). Schema de autenticação em
+      `docs/sql/001_autenticacao.sql`.
 3. [ ] Definir o schema inicial do banco — em `app/doc/ARQUITETURA.md`.
 4. [ ] Categorias em 2 níveis (tela própria) + CRUD de lançamentos com valor
       de sinal e categoria opcional.
@@ -216,8 +236,10 @@ relatórios avançados.
 
 ## Pendente de decisão do usuário
 
-- Google: caminho exato do callback, vínculo de conta com e-mail já
-  cadastrado por senha, e-mail de confirmação bloqueia login até confirmar?
+- Google: fluxo OAuth real (troca de código/token, leitura de perfil) —
+  callback e vínculo provisório já fixados acima; pendente estudo +
+  credenciais no Google Cloud Console. Reavaliar vínculo/bloqueio antes
+  de produção.
 - E-mail: Resend (API) já decidido e domínio configurado; pendente só
   definir `RESEND_FROM` e o endereço de teste em dev (a API envia e-mail real).
 - Contas: formato(s) de extrato, saldo guardado ou calculado, conciliação

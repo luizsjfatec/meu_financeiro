@@ -1,0 +1,5 @@
+# Tudo que não é arquivo/diretório existente vai para o front controller.
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

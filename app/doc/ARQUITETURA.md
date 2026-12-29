@@ -99,6 +99,14 @@ delegados no `document` — sem `on*` inline nos elementos:
   navegador cobrem o básico; o JS trata o que o navegador não cobre
   (ex.: complexidade de senha, confirmação). **O Service valida de novo no
   servidor** — nunca confiar no JS.
+- **Todo POST de formulário deve ser barrado pelo JavaScript** se não
+  passar pela validação JS dos campos obrigatórios (`data-validityrule`
+  no `submit` do `App.js`): campo obrigatório vazio (`validityrule="required"`)
+  ou regra específica não atendida (senha, confirmação) impede o envio,
+  com aviso inline — sem recarregar a página nem perder o que o usuário
+  já digitou (ex.: senha). Todo campo `required` de um formulário deve
+  ter `data-validityrule` correspondente; o servidor continua validando
+  tudo de novo (defesa em profundidade).
 - Submit AJAX: o handler revalida, faz `fetch(form.action, {method: 'POST',
   body: new FormData(form)})` e substitui `formArea.innerHTML` pelo HTML
   retornado pelo servidor (fragmento, não JSON). Lacunas a corrigir: checar
@@ -123,14 +131,19 @@ delegados no `document` — sem `on*` inline nos elementos:
   de processar, e regenerar o id de sessão no login (no rascunho estava
   comentado).
 
-## Schema inicial (proposta — a confirmar)
+## Schema inicial
 
-Proposta alinhada aos requisitos do planejamento (itens 2, 3.1, 4.2, 5, 6, 7).
-Nada aqui é definitivo: confirmar antes de criar migrations.
+Autenticação **decidida e implementada** em 29/12/2026 em
+`../../docs/sql/001_autenticacao.sql` (identidade separada de credenciais,
+modelo do rascunho academia: `usuarios` + `credenciais` +
+`tokens_verificacao` — ver nota abaixo). As demais tabelas seguem
+proposta, a confirmar antes da próxima migration.
 
 ```sql
--- usuarios: id, email (único), senha_hash (NULL p/ conta só Google),
---          google_subject (único, NULL), email_confirmado_em, criado_em
+-- usuarios: id, nome, email (único, sem distinção de maiúsculas),
+--          email_confirmado_em (NULL), criado_em, atualizado_em
+-- credenciais: id, usuario_id (FK), provider ('local' | 'google'),
+--          senha_hash (só 'local'), google_subject (só 'google', único)
 -- tokens_verificacao: id, usuario_id (FK), tipo ('confirmacao' | 'reset_senha'),
 --          token_hash, expira_em, usado_em
 --   (token em texto claro NUNCA é guardado; só o hash)
@@ -159,18 +172,13 @@ Nada aqui é definitivo: confirmar antes de criar migrations.
 -- recorrencias: a definir (identificação por x meses, item 4.1)
 ```
 
-> **Referência do rascunho:** `academia/docs/sqls/001_users.sql` separa
-> identidade (`users`) de credenciais (`user_auth_providers`, com
-> `provider` em `local`/`google`/`facebook` e `password_hash` só para
-> `local`) e usa `user_tokens` (`token_hash`, `purpose` em
-> `email_verification`/`password_reset`, `expires_at`, `used_at`) — modelo
-> bom para autenticação por e-mail/senha + Google. A proposta acima, com
-> `senha_hash`/`google_subject` direto em `usuarios`, é mais simples, mas
-> menos extensível. **Decidir** entre as duas antes de criar a migration
-> inicial. Não copiar o `UserRepository` do rascunho sem revisar: ele grava
-> `users (name, email, password)`, colunas que o SQL `001_users.sql` não
-> tem (e `findByEmailOrUsername` ignora o username) — rascunho inconsistente
-> entre Repository e schema.
+> **Decisão (29/12/2026):** adotado o modelo separado do rascunho
+> (`usuarios` / `credenciais` / `tokens_verificacao` em
+> `docs/sql/001_autenticacao.sql`), em vez de `senha_hash`/`google_subject`
+> direto em `usuarios` — mais extensível para o vínculo futuro com o Google.
+> Não foi copiado o `UserRepository` do rascunho: ele gravava
+> `users (name, email, password)`, colunas que o SQL dele não tem — os
+> repositories desta app foram escritos contra o schema real desta migration.
 
 Decisões já assumidas (confirmar no planejamento):
 
@@ -183,24 +191,51 @@ Decisões já assumidas (confirmar no planejamento):
 - Toda tabela de dados pertence a um `usuario_id`: dados isolados por
   usuário autenticado.
 
-## Autenticação (a implementar)
+## Autenticação (implementada em 29/12/2026, exceto Google real)
 
-- **E-mail/senha:** cadastro com confirmação de e-mail e reset de senha por
-  e-mail (tokens de uso único, com hash e expiração). Envio por **Resend, via
-  API HTTPS** (decidido em 2026-12-28: conta criada e teste de API ok; domínio
-  de envio `lsoares.dev.br` configurado na Resend/Cloudflare — sem credencial
-  neste documento). Só via variáveis de ambiente: `RESEND_API_KEY`,
-  `RESEND_FROM` (endereço no domínio verificado) e `RESEND_FROM_NAME` — sem
-  SMTP (`SMTP_*` removido do `.env.example`). Em dev a API envia e-mail real,
-  então testes só com endereço próprio.
-- **Google:** OAuth 2.0 com Client ID/Secret só em variáveis de ambiente
-  (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`), redirect URI
-  derivada de `APP_URL` + caminho de callback definido na aplicação.
-  Escopos mínimos: `openid`, `email`, `profile`. Passos no Google Cloud
-  Console e o comportamento em `localhost` estão no planejamento, item 2.1.
+- **E-mail/senha:** cadastro (`/cadastro`), login (`/login`), logout
+  (`POST /sair`), confirmação de e-mail (`GET /confirmar-email?token=...`,
+  token 24 h) e reset de senha (`/recuperar-senha` → `/redefinir-senha`,
+  token 1 h, resposta genérica). Tokens de uso único, só hash (SHA-256) no
+  banco; senhas com `password_hash`. Senha nova (cadastro, reset e
+  “Meus dados”): ao menos 8 caracteres, minúscula, maiúscula, dígito e
+  símbolo — validada no frontend (`App.js`, ao digitar e bloqueando o
+  submit, com checklist inline) e no backend (`AuthService::senhaFraca`).
+  CSRF validado em todo POST, sessão
+  regenerada no login, rotas protegidas por `Auth::requireAuth()`,
+  404/405 no Router. **Confirmação bloqueia o acesso** (decidido em
+  29/12/2026): o cadastro não faz login e o login por senha é recusado
+  até o link ser usado; reenvio em `/confirmacao/reenviar`. Envio por **Resend,
+  via API HTTPS** (decidido em 2026-12-28: conta criada e teste de API ok;
+  domínio de envio `lsoares.dev.br` configurado na Resend/Cloudflare — sem
+  credencial neste documento). Só via variáveis de ambiente:
+  `RESEND_API_KEY`, `RESEND_FROM` (endereço no domínio verificado) e
+  `RESEND_FROM_NAME` — sem SMTP. Em dev a API envia e-mail real, então
+  testes só com endereço próprio. Se o Resend não estiver configurado,
+  o cadastro/reset prosseguem e o envio é pulado com aviso no log.
+- **Google (preparado, não implementado):** `GoogleAuthService` fixa
+  callback `/auth/google/callback` (derivada de `APP_URL`), escopos
+  `openid email profile` e guarda `isConfigured()` (placeholders contam
+  como não configurado). Rotas `/auth/google` e
+  `/auth/google/callback` respondem com aviso de preparação — falta a
+  troca de código/token e a leitura do perfil (estudo pendente do
+  usuário). **Fusão decidida em 29/12/2026** (qualquer direção, uma
+  só conta): `AuthService::handleGoogleIdentity` (login/criação via
+  Google; e-mail de conta por senha recebe o vínculo do `sub`) e
+  `linkGoogleAccount` (vínculo manual, só @gmail.com e mesmo e-mail).
+  Credenciais só em `GOOGLE_OAUTH_CLIENT_ID` /
+  `GOOGLE_OAUTH_CLIENT_SECRET` do ambiente.
+- **Meus dados** (`/meus-dados`, `ProfileController`): definir/alterar
+  senha (exige a atual se já houver), trocar o e-mail de registro
+  (desvincula o Google se houver — com aviso na tela; exige senha
+  atual, ou define senha se a conta era só Google; novo e-mail nasce
+  não confirmado e a sessão é encerrada) e desvincular o Google (só
+  com senha local).
 
 ## Convenções
 
+- Todo POST de formulário é barrado pelo JavaScript se falhar na validação
+  JS dos campos obrigatórios (ver “Front-end”); o servidor revalida tudo.
 - Nomes em português no domínio (lancamento, categoria); SQL em português também.
 - Erros de banco não expõem detalhes ao usuário; log local apenas.
 - Nenhuma credencial no código — conexão montada a partir de `DB_*` do ambiente,
@@ -236,12 +271,11 @@ O padrão acima fixa decisões que o `container/` precisa respeitar (detalhe em
 
 ## Pendente
 
-- [ ] Confirmar schema e tipos exatos (especialmente: saldo de conta
-      guardado vs. calculado, parcelas/faturas, recorrências, tipo em
-      categorias; e `usuarios` simples vs. `user_auth_providers` do rascunho).
-- [ ] Definir autenticação (sessão) e como proteger as rotas; corrigir as
-      lacunas do rascunho: validação de CSRF, 404/405, regeneração de sessão
-      no login, `View::render` de views inexistentes (`user/register`,
-      `user/register_success`).
-- [ ] Definir como rodar migrations (script SQL manual vs. ferramenta) —
-      começar com SQL manual versionado em `app/doc/`.
+- [x] Schema de autenticação decidido e aplicado (`docs/sql/001_autenticacao.sql`);
+      autenticação por e-mail/senha implementada (CSRF, 404/405, guard,
+      regeneração de sessão no login). Google OAuth: só preparado.
+- [ ] Confirmar schema das demais tabelas (saldo de conta guardado vs.
+      calculado, parcelas/faturas, recorrências, tipo em categorias).
+- [ ] Migrations: SQL manual versionado em `docs/sql/` (001 aplicado
+      manualmente no Postgres do container, sem auto-migrate). Reavaliar
+      ferramenta só se o volume de migrations justificar.

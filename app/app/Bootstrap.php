@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Auth;
+use App\Core\View;
+
+require_once __DIR__ . '/autoload.php';
+
+$appEnv = getenv('APP_ENV') ?: 'dev';
+$isProd = $appEnv === 'prod';
+
+if ($isProd) {
+    ini_set('display_errors', '0');
+    error_reporting(E_ALL);
+} else {
+    ini_set('display_errors', '1');
+    error_reporting(E_ALL);
+}
+
+$isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+
+// Em produção sem HTTPS, barrar (sessão/CSRF exigem transporte seguro).
+if ($isProd && !$isHttps) {
+    http_response_code(503);
+    exit('Produção exige HTTPS.');
+}
+
+// Sessão antes de qualquer saída. Cookie só até fechar o navegador,
+// httponly, SameSite=Strict, secure somente em HTTPS.
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'secure' => $isHttps,
+    'httponly' => true,
+    'samesite' => 'Strict',
+]);
+session_start();
+
+// CSRF gerado já no Bootstrap (disponível para qualquer view).
+Auth::csrfToken();
+
+View::setViewsDir(__DIR__ . '/Views');
+
+/** Escape de saída para views (HTML). */
+function e(string|int|null $value): string
+{
+    return View::escape($value);
+}

@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../app/Bootstrap.php';
+
+use App\Controllers\AuthController;
+use App\Controllers\HomeController;
+use App\Controllers\ProfileController;
+use App\Core\Router;
+
+$router = new Router();
+
+// Tela inicial pública
+$router->get('/', [HomeController::class, 'landing']);
+
+// Cadastro / login por e-mail e senha
+$router->get('/cadastro', [AuthController::class, 'showRegister']);
+$router->post('/cadastro', [AuthController::class, 'register']);
+$router->get('/login', [AuthController::class, 'showLogin']);
+$router->post('/login', [AuthController::class, 'login']);
+$router->post('/sair', [AuthController::class, 'logout']);
+
+// Confirmação de e-mail e reset de senha (tokens de uso único)
+$router->get('/confirmar-email', [AuthController::class, 'confirmEmail']);
+$router->get('/confirmacao/reenviar', [AuthController::class, 'showResendConfirmation']);
+$router->post('/confirmacao/reenviar', [AuthController::class, 'resendConfirmation']);
+$router->get('/recuperar-senha', [AuthController::class, 'showForgot']);
+$router->post('/recuperar-senha', [AuthController::class, 'forgot']);
+$router->get('/redefinir-senha', [AuthController::class, 'showReset']);
+$router->post('/redefinir-senha', [AuthController::class, 'reset']);
+
+// Google OAuth 2.0 — preparado, sem credenciais ainda (ver GoogleAuthService)
+$router->get('/auth/google', [AuthController::class, 'googleStart']);
+$router->get('/auth/google/callback', [AuthController::class, 'googleCallback']);
+
+// Área autenticada
+$router->get('/home', [HomeController::class, 'home']);
+
+// Meus dados (senha, e-mail de registro, vínculo Google)
+$router->get('/meus-dados', [ProfileController::class, 'show']);
+$router->post('/meus-dados/senha', [ProfileController::class, 'changePassword']);
+$router->post('/meus-dados/email', [ProfileController::class, 'changeEmail']);
+$router->post('/meus-dados/desvincular-google', [ProfileController::class, 'unlinkGoogle']);
+$router->get('/meus-dados/vincular-google', [ProfileController::class, 'linkGoogleStart']);
+
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$router->dispatch($_SERVER['REQUEST_METHOD'] ?? 'GET', $path);

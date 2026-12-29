@@ -15,6 +15,7 @@ composer.lock
 # Logs, cache e arquivos locais
 *.log
 *.sql
+!docs/sql/*.sql
 *.dump
 .DS_Store
 Thumbs.db
