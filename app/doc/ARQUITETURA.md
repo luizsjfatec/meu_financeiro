@@ -163,9 +163,12 @@ proposta, a confirmar antes da próxima migration.
 --          token_hash, expira_em, usado_em
 --   (token em texto claro NUNCA é guardado; só o hash)
 
--- categorias: id, usuario_id (FK), nome, parent_id (FK p/ si mesma, NULL = principal),
---             tipo ('receita' | 'despesa')  -- pendente: só na principal ou em todo nível?
---             (2 níveis: principal -> subcategoria; ver planejamento item 5)
+-- categorias: id (PK, BIGSERIAL — ligada aos lançamentos), usuario_id (FK),
+--             parent_id (FK p/ si mesma, NULL = nível 1; preenchido = nível 2),
+--             nome, ordem (1..99, só apresentação dentro do escopo
+--             usuario_id + parent_id; ver "Categorias" abaixo)
+--             Sem campo `tipo` receita/despesa: o sinal do valor decide
+--             (item 6 do planejamento); categoria serve aos dois sinais.
 
 -- contas: id, usuario_id (FK), apelido/nome, saldo_cents,
 --         atualizado_em  -- pendente: saldo guardado vs. calculado p/ lançamentos
@@ -253,6 +256,47 @@ Decisões já assumidas (confirmar no planejamento):
   atual, ou define senha se a conta era só Google; novo e-mail nasce
   não confirmado e a sessão é encerrada) e desvincular o Google (só
   com senha local).
+
+## Categorias (implementadas em 29/12/2026 — `docs/sql/002_categorias.sql`)
+
+- **Modelo:** `categorias (id BIGSERIAL PK, usuario_id FK, parent_id FK p/ si
+  mesma, nome, ordem, criado_em, atualizado_em)`. Lista é **por usuário**:
+  toda consulta e escrita filtra por `usuario_id` do autenticado. Dois
+  níveis: `parent_id` NULL = nível 1; preenchido = nível 2 (sub sob
+  nível 1 — o `Service` rejeita nível 3; a FK sozinha não impede).
+  Nome único (case-insensitive) dentro do escopo (nível 1, ou as
+  subcategorias de um mesmo pai), imposto também por índice único.
+- **Código 01 / 01.01 é calculado, não guardado:** na leitura,
+  `CategoriaService::listarArvore()` enumera os irmãos por `ordem` e monta
+  `%02d` (nível 1) e `%02d.%02d` (nível 2). Não é coluna nem chave — não há
+  código duplicado/lacuna para corrigir. `id` (auto-incremento, invisível)
+  é a PK e a referência dos lançamentos: reorganizar a lista só troca `ordem`
+  e nunca altera `id`, logo lançamentos registrados não mudam. Mover um item
+  para cima/baixo troca `ordem` com o irmão vizinho numa transação (sentinela
+  0 em `CategoriaRepository::trocarOrdem`, que nunca persiste); mover um
+  nível 1 move a árvore inteira, pois os filhos ligam por `parent_id`.
+  Máximo de 99 itens por escopo (limite do código de 2 dígitos).
+- **Sem `tipo` receita/despesa** nesta fase: o sinal do valor é a fonte da
+  verdade (item 6) e a categoria serve aos dois sinais. **Sem exclusão**
+  nesta fase: a política (desativar vs. excluir, e o que fazer com
+  lançamentos) segue pendente no planejamento item 5.
+- **Tela / fragmento:** `CategoriaController` (`GET /categorias`,
+  `POST /categorias`, `POST /categorias/renomear`, `POST /categorias/mover`)
+  + `Views/categorias/partials/painel.php`. Com `X-Requested-With:
+  XMLHttpRequest` devolve só o fragmento; acesso direto devolve a página
+  completa `Views/categorias/index.php`. Os POSTs devolvem o painel
+  recarregado (com `errors`/`old` e formulário reaberto em caso de falha).
+- **Área de operação da home:** `Views/home/index.php` tem
+  `<div id="area-operacao">` com `Views/home/partials/area_operacao.php`
+  (acesso rápido). O item **Categorias** dos menus mobile/desktop usa
+  `data-action="abrir-area" data-url="/categorias"`; o `App.js` faz `fetch`
+  e substitui o `#area-operacao` (`App.loadArea`/`replaceArea`, que preserva
+  quais sublistas estavam abertas). `GET /home` em AJAX devolve só o
+  `area_operacao` para o botão "← Início" voltar sem reload. Expandir um
+  nível 1, abrir o formulário de nome (novo/editar) e salvar/mover são
+  locais via JS delegado (`data-action`/`data-form`); o servidor revalida
+  e devolve o painel. Formulários criados pelo JS usam o token CSRF de
+  `<meta name="csrf">` do `layout/head`.
 
 ## Convenções
 

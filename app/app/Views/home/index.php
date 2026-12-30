@@ -11,7 +11,7 @@ $menuMobile = [
     'sep',
     ['label' => 'Contas Bancárias', 'fake' => true],
     ['label' => 'Cartões', 'fake' => true],
-    ['label' => 'Categorias', 'fake' => true],
+    ['label' => 'Categorias', 'area' => '/categorias'],
     ['label' => 'Recorrentes', 'fake' => true],
     'sep',
     ['label' => 'Meus Dados', 'href' => '/meus-dados'],
@@ -27,7 +27,7 @@ $menuDesktop = [
     ['label' => 'Cadastro', 'children' => [
         ['label' => 'Contas', 'fake' => true],
         ['label' => 'Cartões', 'fake' => true],
-        ['label' => 'Categorias', 'fake' => true],
+        ['label' => 'Categorias', 'area' => '/categorias'],
     ]],
     ['label' => 'Relatórios', 'children' => [
         ['label' => 'Saldos', 'fake' => true],
@@ -37,11 +37,6 @@ $menuDesktop = [
     ['label' => 'Meus Dados', 'href' => '/meus-dados'],
 ];
 
-$botoes = [
-    ['Novo Lançamento', 'Registrar receita ou despesa'],
-    ['Saldos', 'Resumo de hoje, 30, 60 e 90 dias'],
-    ['Fluxo de Caixa', 'Dia a dia, passado e futuro'],
-];
 ?>
 <?php \App\Core\View::partial('layout', 'head', ['title' => $title]); ?>
 <main class="container container--home">
@@ -69,10 +64,17 @@ $botoes = [
                             <ul class="desktop-submenu">
                                 <?php foreach ($item['children'] as $child): ?>
                                     <li>
-                                        <button type="button" class="desktop-submenu-item" data-action="em-breve"
-                                                data-label="<?php echo e($child['label']); ?>">
-                                            <?php echo e($child['label']); ?>
-                                        </button>
+                                        <?php if (!empty($child['area'])): ?>
+                                            <button type="button" class="desktop-submenu-item" data-action="abrir-area"
+                                                    data-url="<?php echo e($child['area']); ?>">
+                                                <?php echo e($child['label']); ?>
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="button" class="desktop-submenu-item" data-action="em-breve"
+                                                    data-label="<?php echo e($child['label']); ?>">
+                                                <?php echo e($child['label']); ?>
+                                            </button>
+                                        <?php endif; ?>
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
@@ -104,6 +106,13 @@ $botoes = [
             <?php foreach ($menuMobile as $item): ?>
                 <?php if ($item === 'sep'): ?>
                     <li class="mobile-menu-separator" aria-hidden="true"></li>
+                <?php elseif (!empty($item['area'])): ?>
+                    <li>
+                        <button type="button" class="mobile-menu-item" data-action="abrir-area"
+                                data-url="<?php echo e($item['area']); ?>">
+                            <?php echo e($item['label']); ?>
+                        </button>
+                    </li>
                 <?php elseif (!empty($item['fake'])): ?>
                     <li>
                         <button type="button" class="mobile-menu-item" data-action="em-breve"
@@ -124,17 +133,9 @@ $botoes = [
         </form>
     </nav>
 
-    <p class="muted">Acesso rápido — os destinos abaixo ainda são fictícios; as telas reais entram nas próximas fases.</p>
-    <p id="aviso-em-breve" class="notice" hidden></p>
-
-    <nav class="quick-grid" aria-label="Acesso rápido">
-        <?php foreach ($botoes as [$rotulo, $descricao]): ?>
-            <button type="button" class="quick-card" data-action="em-breve" data-label="<?php echo e($rotulo); ?>">
-                <strong><?php echo e($rotulo); ?></strong>
-                <span><?php echo e($descricao); ?></span>
-            </button>
-        <?php endforeach; ?>
-    </nav>
+    <div id="area-operacao" data-area-operacao>
+        <?php \App\Core\View::partial('home', 'area_operacao'); ?>
+    </div>
 </main>
 <script src="/js/App.js" defer></script>
 </body>

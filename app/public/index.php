@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../app/Bootstrap.php';
 
 use App\Controllers\AuthController;
+use App\Controllers\CategoriaController;
 use App\Controllers\HomeController;
 use App\Controllers\ProfileController;
 use App\Core\Router;
@@ -36,6 +37,13 @@ $router->get('/auth/google/callback', [AuthController::class, 'googleCallback'])
 
 // Área autenticada
 $router->get('/home', [HomeController::class, 'home']);
+
+// Categorias em 2 níveis (fragmento AJAX no #area-operacao da home;
+// acesso direto devolve a página completa)
+$router->get('/categorias', [CategoriaController::class, 'index']);
+$router->post('/categorias', [CategoriaController::class, 'store']);
+$router->post('/categorias/renomear', [CategoriaController::class, 'rename']);
+$router->post('/categorias/mover', [CategoriaController::class, 'move']);
 
 // Meus dados (senha, e-mail de registro, vínculo Google)
 $router->get('/meus-dados', [ProfileController::class, 'show']);

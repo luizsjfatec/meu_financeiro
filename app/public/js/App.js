@@ -21,6 +21,46 @@ const App = {
             }
         });
 
+        document.addEventListener('click', (event) => {
+            const abrir = event.target.closest('[data-action="abrir-area"]');
+            if (abrir) {
+                this.closeAllMenus();
+                this.loadArea(abrir.dataset.url);
+                return;
+            }
+            const toggle = event.target.closest('[data-action="toggle-subcategorias"]');
+            if (toggle) {
+                this.toggleSubcategorias(toggle);
+                return;
+            }
+            const nova = event.target.closest('[data-action="nova-categoria"]');
+            if (nova) {
+                this.openCategoriaForm({ action: '/categorias', dataForm: 'categoria-criar', heading: 'Nova categoria', insertBefore: nova.closest('p') });
+                return;
+            }
+            const novaSub = event.target.closest('[data-action="nova-subcategoria"]');
+            if (novaSub) {
+                this.openCategoriaForm({ action: '/categorias', dataForm: 'categoria-criar', heading: 'Nova subcategoria', parentId: novaSub.dataset.parentId, insertBefore: novaSub.closest('p') });
+                return;
+            }
+            const editar = event.target.closest('[data-action="editar-categoria"]');
+            if (editar) {
+                this.openCategoriaForm({ action: '/categorias/renomear', dataForm: 'categoria-renomear', heading: 'Editar categoria', id: editar.dataset.id, nome: editar.dataset.nome, insertAfter: editar.closest('.categoria-linha') });
+                return;
+            }
+            const mover = event.target.closest('[data-action="mover-categoria"]');
+            if (mover && !mover.disabled) {
+                this.moverCategoria(mover.dataset.id, mover.dataset.direcao);
+                return;
+            }
+            const cancelar = event.target.closest('[data-action="cancelar-formulario-categoria"]');
+            if (cancelar) {
+                const form = cancelar.closest('form');
+                if (form) form.remove();
+                this.setBotoesNovaCategoriaVisiveis(true);
+            }
+        });
+
         document.addEventListener('input', (event) => {
             const field = event.target;
             if (field.dataset && field.dataset.validityrule) {
@@ -210,6 +250,172 @@ const App = {
         }
     },
 
+    /* --- Área de operação: fragmentos AJAX sem recarregar a página --- */
+
+    csrfToken() {
+        return document.querySelector('meta[name="csrf"]')?.content || '';
+    },
+
+    areaOperacao() {
+        return document.getElementById('area-operacao');
+    },
+
+    async loadArea(url) {
+        const area = this.areaOperacao();
+        if (!area || !url) return;
+        try {
+            const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!response.ok) throw new Error('Falha ao carregar (' + response.status + ')');
+            this.replaceArea(await response.text());
+        } catch (error) {
+            this.showAreaError('Não foi possível carregar agora. Tente de novo.');
+        }
+    },
+
+    // Preserva quais sublistas estavam abertas (e expande o pai recém-criado).
+    replaceArea(html, expandParentId) {
+        const area = this.areaOperacao();
+        if (!area) return;
+        const expandidos = new Set();
+        area.querySelectorAll('.subcategorias:not([hidden])').forEach((el) => expandidos.add(el.dataset.subcategoriasFor));
+        if (expandParentId) expandidos.add(String(expandParentId));
+        area.innerHTML = html;
+        expandidos.forEach((parentId) => {
+            const sub = area.querySelector('[data-subcategorias-for="' + CSS.escape(parentId) + '"]');
+            if (sub) {
+                sub.hidden = false;
+                const toggle = area.querySelector('[data-action="toggle-subcategorias"][data-parent-id="' + CSS.escape(parentId) + '"]');
+                if (toggle) toggle.setAttribute('aria-expanded', 'true');
+            }
+        });
+        area.scrollIntoView({ block: 'start' });
+    },
+
+    showAreaError(message) {
+        const area = this.areaOperacao();
+        if (!area) return;
+        const aviso = document.createElement('p');
+        aviso.className = 'notice';
+        aviso.setAttribute('role', 'alert');
+        aviso.textContent = message;
+        area.prepend(aviso);
+    },
+
+    toggleSubcategorias(button) {
+        const container = button.closest('.categoria-item');
+        const sub = container?.querySelector('[data-subcategorias-for="' + CSS.escape(button.dataset.parentId) + '"]');
+        if (!sub) return;
+        sub.hidden = !sub.hidden;
+        button.setAttribute('aria-expanded', String(!sub.hidden));
+    },
+
+    // Com um formulário aberto, os botões "Nova categoria/subcategoria" ficam
+    // ocultos (o servidor também os esconde quando devolve um formulário de erro).
+    setBotoesNovaCategoriaVisiveis(visivel) {
+        const area = this.areaOperacao();
+        if (!area) return;
+        area.querySelectorAll('[data-action="nova-categoria"], [data-action="nova-subcategoria"]')
+            .forEach((botao) => { botao.hidden = !visivel; });
+    },
+
+    // Abre o formulário de nome na própria tela (sem servidor); o salvar
+    // vai por fetch e o servidor devolve o painel recarregado.
+    openCategoriaForm({ action, dataForm, heading, parentId, id, nome, insertBefore, insertAfter }) {
+        const area = this.areaOperacao();
+        if (!area) return;
+        area.querySelectorAll('form[data-form^="categoria-"]').forEach((form) => form.remove());
+        this.setBotoesNovaCategoriaVisiveis(false);
+
+        const form = document.createElement('form');
+        form.className = 'categoria-form card';
+        form.method = 'post';
+        form.action = action;
+        form.dataset.form = dataForm;
+        form.noValidate = true;
+
+        const csrf = document.createElement('input');
+        csrf.type = 'hidden'; csrf.name = '_csrf'; csrf.value = this.csrfToken();
+        form.append(csrf);
+
+        if (parentId) {
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden'; hidden.name = 'parent_id'; hidden.value = parentId;
+            form.append(hidden);
+        }
+        if (id) {
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden'; hidden.name = 'id'; hidden.value = id;
+            form.append(hidden);
+        }
+
+        const title = document.createElement('h3');
+        title.textContent = heading;
+        form.append(title);
+
+        const field = document.createElement('div');
+        field.className = 'field';
+        const label = document.createElement('label');
+        label.htmlFor = 'categoria-nome'; label.textContent = 'Nome';
+        const input = document.createElement('input');
+        input.id = 'categoria-nome'; input.name = 'nome'; input.type = 'text';
+        input.required = true; input.maxLength = 100;
+        input.dataset.validityrule = 'required';
+        if (nome) input.value = nome;
+        const error = document.createElement('p');
+        error.className = 'field-error'; error.id = 'categoria-nomeError'; error.hidden = true;
+        field.append(label, input, error);
+        form.append(field);
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        const submit = document.createElement('button');
+        submit.type = 'submit'; submit.className = 'btn'; submit.textContent = 'Salvar';
+        const cancel = document.createElement('button');
+        cancel.type = 'button'; cancel.className = 'btn btn-secondary';
+        cancel.dataset.action = 'cancelar-formulario-categoria'; cancel.textContent = 'Cancelar';
+        actions.append(submit, cancel);
+        form.append(actions);
+
+        if (insertBefore) insertBefore.before(form);
+        else if (insertAfter) insertAfter.after(form);
+        else area.prepend(form);
+        input.focus();
+    },
+
+    async submitAreaForm(form) {
+        const parentId = form.querySelector('input[name="parent_id"]')?.value || null;
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: new FormData(form),
+            });
+            if (!response.ok) throw new Error('Falha ao salvar (' + response.status + ')');
+            // O servidor devolve o painel recarregado (com erro inline se falhar).
+            this.replaceArea(await response.text(), parentId);
+        } catch (error) {
+            this.showAreaError('Não foi possível salvar agora. Tente de novo.');
+        }
+    },
+
+    async moverCategoria(id, direcao) {
+        const body = new FormData();
+        body.append('_csrf', this.csrfToken());
+        body.append('id', id);
+        body.append('direcao', direcao);
+        try {
+            const response = await fetch('/categorias/mover', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body,
+            });
+            if (!response.ok) throw new Error('Falha ao mover (' + response.status + ')');
+            this.replaceArea(await response.text());
+        } catch (error) {
+            this.showAreaError('Não foi possível mover agora. Tente de novo.');
+        }
+    },
+
     confirmFieldFor(passwordField) {
         const form = passwordField.closest('form');
         if (!form) return null;
@@ -271,7 +477,10 @@ const App = {
         },
     },
 
-    submitHandlers: {},
+    submitHandlers: {
+        'categoria-criar': (form) => App.submitAreaForm(form),
+        'categoria-renomear': (form) => App.submitAreaForm(form),
+    },
 };
 
 document.addEventListener('DOMContentLoaded', () => App.init());

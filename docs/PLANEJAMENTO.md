@@ -193,16 +193,23 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
 
 ## 5. Categorias em 2 níveis
 
-- [ ] Cadastro de **categorias** (para receitas e despesas) em **2 níveis**:
+- [x] Cadastro de **categorias** (para receitas e despesas) em **2 níveis**:
       categoria principal e subcategoria. Exemplos: `carro/combustível`,
       `carro/manutenção`, `mercado/alimentação`, `mercado/superfluos`,
-      `mercado/higiene`.
-- [ ] **Tela própria** para cadastrar/editar categorias (principal e
-      subcategoria), separada do formulário de lançamento.
+      `mercado/higiene`. Lista **por usuário**, com código automático de
+      apresentação `01`, `02`… e `01.01`, `01.02`… (não é chave primária:
+      a PK é um auto-incremento invisível ligado aos lançamentos; reorganizar
+      a lista — subir/descer um item ou uma árvore inteira — não altera os
+      lançamentos). Feito em 29/12/2026 (`docs/sql/002_categorias.sql`).
+- [x] **Tela própria** para cadastrar/editar categorias (principal e
+      subcategoria), separada do formulário de lançamento: ocupa a área de
+      operação da home via AJAX (sem recarregar), com `/categorias` como
+      página completa em acesso direto.
 - [ ] Pendente: o tipo (receita/despesa) fica na categoria principal e a
-      subcategoria herda, ou cada nível tem tipo próprio? E como tratar
+      subcategoria herda, ou cada nível tem tipo próprio? (Nesta fase a
+      categoria não tem tipo: o sinal do valor decide, item 6.) E como tratar
       exclusão de categoria que já tem lançamentos (desativar em vez de
-      excluir?).
+      excluir?) — exclusão ainda não implementada.
 
 ## 6. Sinal do valor: receita positiva, despesa negativa
 

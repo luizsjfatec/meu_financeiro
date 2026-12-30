@@ -24,7 +24,19 @@ final class HomeController
 
     public function home(): void
     {
-        Auth::requireAuth();
+        if (!Auth::isLoggedIn()) {
+            if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest') {
+                http_response_code(401);
+                exit('Sessão expirada. Recarregue a página e entre de novo.');
+            }
+            Auth::requireAuth();
+        }
+        // AJAX (botão "← Início" do painel de categorias): só o
+        // #area-operacao, para voltar sem recarregar a página.
+        if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest') {
+            View::partial('home', 'area_operacao');
+            return;
+        }
         $user = (new UserRepository())->findById((int) Auth::userId());
         View::render('home/index', [
             'title' => 'Início — meu_financeiro',
