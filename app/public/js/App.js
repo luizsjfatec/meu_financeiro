@@ -59,6 +59,28 @@ const App = {
                 if (form) form.remove();
                 this.setBotoesNovaCategoriaVisiveis(true);
             }
+            const novaConta = event.target.closest('[data-action="nova-conta"]');
+            if (novaConta) {
+                this.openContaForm({ action: '/contas', dataForm: 'conta-criar', heading: 'Nova conta', insertBefore: novaConta.closest('p') });
+                return;
+            }
+            const editarConta = event.target.closest('[data-action="editar-conta"]');
+            if (editarConta) {
+                this.openContaForm({
+                    action: '/contas/editar', dataForm: 'conta-editar', heading: 'Editar conta',
+                    id: editarConta.dataset.id, ordem: editarConta.dataset.ordem,
+                    apelido: editarConta.dataset.apelido, descricao: editarConta.dataset.descricao,
+                    tipo: editarConta.dataset.tipo, dataInicio: editarConta.dataset.dataInicio,
+                    insertAfter: editarConta.closest('.conta-item'),
+                });
+                return;
+            }
+            const cancelarConta = event.target.closest('[data-action="cancelar-formulario-conta"]');
+            if (cancelarConta) {
+                const form = cancelarConta.closest('form');
+                if (form) form.remove();
+                this.setBotoesNovaContaVisiveis(true);
+            }
         });
 
         document.addEventListener('change', (event) => {
@@ -438,6 +460,114 @@ const App = {
         input.focus();
     },
 
+    setBotoesNovaContaVisiveis(visivel) {
+        const area = this.areaOperacao();
+        if (!area) return;
+        area.querySelectorAll('[data-action="nova-conta"]').forEach((botao) => {
+            botao.hidden = !visivel;
+            const topo = botao.closest('p');
+            if (topo) topo.hidden = !visivel;
+        });
+    },
+
+    // Abre o formulário de conta (criar: só ordem/apelido/descrição/tipo;
+    // editar: também data de início, saldo anterior e upload de extrato,
+    // que tem prioridade sobre os campos manuais). O servidor revalida.
+    openContaForm({ action, dataForm, heading, id, ordem, apelido, descricao, tipo, dataInicio, insertBefore, insertAfter }) {
+        const area = this.areaOperacao();
+        if (!area) return;
+        area.querySelectorAll('form[data-form^="conta-"]').forEach((form) => form.remove());
+        this.setBotoesNovaContaVisiveis(false);
+
+        const form = document.createElement('form');
+        form.className = 'conta-form card';
+        form.method = 'post';
+        form.action = action;
+        form.enctype = 'multipart/form-data';
+        form.dataset.form = dataForm;
+        form.noValidate = true;
+
+        const csrf = document.createElement('input');
+        csrf.type = 'hidden'; csrf.name = '_csrf'; csrf.value = this.csrfToken();
+        form.append(csrf);
+        if (id) {
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden'; hidden.name = 'id'; hidden.value = id;
+            form.append(hidden);
+        }
+
+        const title = document.createElement('h3');
+        title.textContent = heading;
+        form.append(title);
+
+        const addField = (name, label, inputType, value, options = {}) => {
+            const field = document.createElement('div');
+            field.className = 'field';
+            const labelEl = document.createElement('label');
+            labelEl.htmlFor = 'conta-' + name; labelEl.textContent = label;
+            let input;
+            if (inputType === 'select') {
+                input = document.createElement('select');
+                input.id = 'conta-' + name; input.name = name;
+                [['ContaCorrente', 'Conta Corrente'], ['Investimento', 'Investimento']].forEach(([v, texto]) => {
+                    const opt = document.createElement('option');
+                    opt.value = v; opt.textContent = texto;
+                    if (v === value) opt.selected = true;
+                    input.append(opt);
+                });
+            } else {
+                input = document.createElement('input');
+                input.id = 'conta-' + name; input.name = name; input.type = inputType;
+                if (value) input.value = value;
+                if (options.maxLength) input.maxLength = options.maxLength;
+                if (options.min !== undefined) input.min = options.min;
+                if (options.max !== undefined) input.max = options.max;
+                if (options.placeholder) input.placeholder = options.placeholder;
+                if (options.required) input.required = true;
+                if (options.validityrule) input.dataset.validityrule = options.validityrule;
+                if (options.accept) input.accept = options.accept;
+            }
+            field.append(labelEl, input);
+            form.append(field);
+            return input;
+        };
+
+        addField('ordem', 'Ordem', 'number', ordem || '', { required: true, min: 1, max: 9999 });
+        addField('apelido', 'Apelido (até 20 caracteres)', 'text', apelido || '', { required: true, maxLength: 20, validityrule: 'required' });
+        addField('descricao', 'Descrição (até 100 caracteres)', 'text', descricao || '', { maxLength: 100 });
+        addField('tipo', 'Tipo', 'select', tipo || 'ContaCorrente');
+
+        if (id) {
+            const nota = document.createElement('p');
+            nota.className = 'muted';
+            nota.textContent = 'Saldo anterior (opcional): data de início e saldo anterior àquela data. Se enviar um extrato abaixo, a data de início e o saldo anterior serão captados do arquivo.';
+            form.append(nota);
+            addField('data_inicio', 'Data de início', 'date', dataInicio || '');
+            addField('saldo_anterior', 'Saldo anterior à data de início (ex.: 1.234,56)', 'text', '', { placeholder: '1.234,56' });
+
+            const instrucao = document.createElement('p');
+            instrucao.className = 'muted';
+            instrucao.textContent = 'Importar extrato: comece pela data mais antiga que deseja controlar (sugerido: máximo de 1 ano). Você pode importar vários extratos, em qualquer ordem — os movimentos são lançados no fluxo de caixa e duplicados são ignorados.';
+            form.append(instrucao);
+            addField('arquivo', 'Extrato (CSV, TXT, XLS, XLSX, OFX ou PDF)', 'file', '', { accept: '.csv,.txt,.xls,.xlsx,.ofx,.pdf' });
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        const submit = document.createElement('button');
+        submit.type = 'submit'; submit.className = 'btn'; submit.textContent = 'Salvar';
+        const cancel = document.createElement('button');
+        cancel.type = 'button'; cancel.className = 'btn btn-secondary';
+        cancel.dataset.action = 'cancelar-formulario-conta'; cancel.textContent = 'Cancelar';
+        actions.append(submit, cancel);
+        form.append(actions);
+
+        if (insertBefore) insertBefore.before(form);
+        else if (insertAfter) insertAfter.after(form);
+        else area.prepend(form);
+        form.querySelector('input[name="apelido"]')?.focus();
+    },
+
     async submitAreaForm(form) {
         const parentId = form.querySelector('input[name="parent_id"]')?.value || null;
         try {
@@ -536,6 +666,8 @@ const App = {
     submitHandlers: {
         'categoria-criar': (form) => App.submitAreaForm(form),
         'categoria-renomear': (form) => App.submitAreaForm(form),
+        'conta-criar': (form) => App.submitAreaForm(form),
+        'conta-editar': (form) => App.submitAreaForm(form),
     },
 };
 

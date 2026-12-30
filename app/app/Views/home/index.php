@@ -9,7 +9,7 @@ $menuMobile = [
     ['label' => 'Fluxo Caixa', 'fake' => true],
     ['label' => 'Cartões/Faturas', 'fake' => true],
     'sep',
-    ['label' => 'Contas Bancárias', 'fake' => true],
+    ['label' => 'Contas Bancárias', 'area' => '/contas'],
     ['label' => 'Cartões', 'fake' => true],
     ['label' => 'Categorias', 'area' => '/categorias'],
     ['label' => 'Recorrentes', 'fake' => true],
@@ -25,7 +25,7 @@ $menuDesktop = [
         ['label' => 'Recorrentes', 'fake' => true],
     ]],
     ['label' => 'Cadastro', 'children' => [
-        ['label' => 'Contas', 'fake' => true],
+        ['label' => 'Contas', 'area' => '/contas'],
         ['label' => 'Cartões', 'fake' => true],
         ['label' => 'Categorias', 'area' => '/categorias'],
     ]],

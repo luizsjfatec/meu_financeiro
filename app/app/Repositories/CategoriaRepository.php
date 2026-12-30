@@ -87,6 +87,21 @@ final class CategoriaRepository
         return $stmt->fetch() !== false;
     }
 
+    /** Busca por nome (case-insensitive) dentro do escopo; usada para reutilizar "Ajustes". @return CategoriaRow|null */
+    public function buscarPorNome(int $usuarioId, ?int $parentId, string $nome): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, usuario_id, parent_id, nome, ordem, criado_em, atualizado_em
+             FROM categorias
+             WHERE usuario_id = :usuario_id AND COALESCE(parent_id, 0) = :parent_id
+               AND lower(nome) = lower(:nome)
+             LIMIT 1'
+        );
+        $stmt->execute(['usuario_id' => $usuarioId, 'parent_id' => $parentId ?? 0, 'nome' => $nome]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
     public function create(int $usuarioId, ?int $parentId, string $nome, int $ordem): int
     {
         $stmt = $this->pdo->prepare(

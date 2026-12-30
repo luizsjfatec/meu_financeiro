@@ -307,6 +307,54 @@ Decisões já assumidas (confirmar no planejamento):
   os topos "Nova + Ordenar" ficam ocultos. O estado do checkbox é
   preservado pelo `replaceArea` junto com a sublista aberta.
 
+## Contas e importação de extratos (implementadas em 30/12/2026 — `docs/sql/003_contas_movimentos.sql`)
+
+- **Tabelas:** `contas` (id BIGSERIAL PK invisível, usuario_id, ordem
+  editável pelo usuário, apelido ≤ 20, descrição ≤ 100, tipo
+  `ContaCorrente`/`Investimento`, data_inicio + saldo_anterior_centavos —
+  base manual opcional, preenchida na edição), `importacoes_extrato`
+  (controle da importação: criado_em, conta, data_inicial/final, saldos
+  inicial/final, formato_detectado, nome/tamanho/hash do arquivo,
+  conteudo_bruto BYTEA, dados_json JSONB com os dados decodificados,
+  status, contadores, erro) e `lancamentos` (movimento/fluxo de caixa:
+  data, descricao, valor_centavos com sinal — positivo receita, negativo
+  despesa —, categoria_id/subcategoria_id, conta_id, origem
+  `extrato`/`ajuste`/`manual`, importacao_id, chave_dedup única por
+  (usuario_id, conta_id)).
+- **Dinheiro em centavos `BIGINT`**, nunca float: `App\Services\Moeda`
+  faz parse/format de valores BR (`1.234,56`, `(50,00)`, `1234.56`).
+  Apelido único por usuário (case-insensitive); `ordem` única por usuário.
+- **Criação** só com ordem/apelido/descrição/tipo. **Edição** aceita a
+  base manual (data de início + saldo anterior, sempre juntas) **ou**
+  upload de extrato: o extrato mais antigo ainda sem base define
+  `data_inicio`/`saldo_anterior` (só quando ainda nulos).
+- **Parsers sem dependências novas** (`App\Services\ExtratoParser`):
+  CSV/TXT (grade com cabeçalho data/descrição/valor/saldo ou
+  crédito/débito, ou linhas livres), OFX (STMTTRN + FITID),
+  XLSX (ZipArchive + XML), XLS só em tabela HTML (binário BIFF recusado
+  com orientação), PDF só com texto extraível (Tj/TJ em streams
+  FlateDecode — escaneado recusado). Saldo inicial/final derivados
+  quando um deles é conhecido (coluna saldo ou LEDGERBAL).
+- **Dedup:** chave = FITID (OFX) ou data+valor+descrição normalizada;
+  reimportar o mesmo extrato não duplica lançamentos. O upload é
+  registrado em `importacoes_extrato` mesmo quando tudo é duplicado.
+- **Gap → ajuste:** âncoras = saldo anterior manual + importações com
+  saldos, ordenadas por `data_inicial`. A cada importação os ajustes de
+  sistema da conta são recalculados do zero: para cada par consecutivo
+  onde `saldo_final` da anterior ≠ `saldo_inicial` da seguinte, insere
+  um lançamento `origem='ajuste'` com a diferença (data = dia anterior à
+  data_inicial seguinte, ou a própria data_inicial se consecutiva),
+  na categoria `Ajustes` / subcategoria `Ajuste de extrato` (criada se
+  faltar). Preencher o gap numa importação posterior remove o ajuste.
+  Importações fora de ordem são tratadas pela data, não pela ordem de
+  upload. Instrução na tela: importar do extrato mais antigo, sugerido
+  máx. 1 ano por vez.
+- **Tela:** `ContaController` (`GET/POST /contas`, `POST /contas/editar`
+  com `$_FILES['arquivo']`) + `Views/contas/partials/painel.php`, mesmo
+  padrão AJAX das categorias; o formulário de edição mostra o histórico
+  de importações da conta. `ImportacaoExtratoService` orquestra
+  parse → registro → dedup → recálculo de ajustes numa transação.
+
 ## Convenções
 
 - Todo POST de formulário é barrado pelo JavaScript se falhar na validação
@@ -350,8 +398,12 @@ O padrão acima fixa decisões que o `container/` precisa respeitar (detalhe em
       autenticação por e-mail/senha e **Google OAuth implementados e
       testados** (CSRF, 404/405, guard, regeneração de sessão no login,
       fusão de conta, "Meus dados").
-- [ ] Confirmar schema das demais tabelas (saldo de conta guardado vs.
-      calculado, parcelas/faturas, recorrências, tipo em categorias).
+- [x] Schema de contas e movimentos decidido e aplicado
+      (`docs/sql/003_contas_movimentos.sql`): saldo calculado (base
+      manual + lançamentos), sem saldo guardado; importação de extratos
+      com controle próprio e ajuste de gap.
+- [ ] Confirmar schema das demais tabelas (parcelas/faturas,
+      recorrências, tipo em categorias).
 - [ ] Migrations: SQL manual versionado em `docs/sql/` (001 aplicado
       manualmente no Postgres do container, sem auto-migrate). Reavaliar
       ferramenta só se o volume de migrations justificar.

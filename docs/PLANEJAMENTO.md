@@ -148,15 +148,21 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
 
 ### 3.1 Saldo de contas bancárias
 
-- [ ] Cadastro de **contas bancárias** — pode haver mais de uma — com saldo
-      de cada uma.
-- [ ] O saldo pode ser **atualizado periodicamente a partir de um extrato
+- [x] Cadastro de **contas bancárias** — pode haver mais de uma — com saldo
+      de cada uma. **Feito em 30/12/2026:** `docs/sql/003_contas_movimentos.sql`,
+      tela em `/contas` (ordem editável, apelido ≤ 20, descrição ≤ 100,
+      tipo ContaCorrente/Investimento). Saldo **calculado** (base manual de
+      data de início + saldo anterior, ou do extrato mais antigo, somando os
+      lançamentos) — nada de saldo guardado.
+- [x] O saldo pode ser **atualizado periodicamente a partir de um extrato
       padrão baixado do netbanking** (importação do arquivo), sem conexão
       direta com o netbanking do banco, pelo menos inicialmente.
-- [ ] Definir: formato(s) de extrato aceitos (ex.: OFX/CSV — a confirmar por
-      banco), como o saldo é guardado (campo atualizado na importação ou
-      calculado a partir dos lançamentos) e como evitar duplicar um
-      lançamento já importado. Pendente.
+      **Feito em 30/12/2026:** CSV, TXT, OFX, XLS (tabela HTML), XLSX e
+      PDF com texto extraível; controle da importação em
+      `importacoes_extrato` (conteúdo bruto + JSON decodificado);
+      duplicidade evitada por chave única (FITID ou data+valor+descrição);
+      gap entre saldos gera lançamento de ajuste (categoria
+      Ajustes/Ajuste de extrato) e é removido quando preenchido.
 
 ## 4. Objetivos acessórios
 
@@ -261,7 +267,9 @@ relatórios avançados.
 3. [ ] Definir o schema inicial do banco — em `app/doc/ARQUITETURA.md`.
 4. [ ] Categorias em 2 níveis (tela própria) + CRUD de lançamentos com valor
       de sinal e categoria opcional.
-5. [ ] Contas bancárias e importação de extrato para atualizar saldos.
+5. [x] Contas bancárias e importação de extrato para atualizar saldos —
+      **feito e testado** em 30/12/2026 (64 testes PHPUnit, validação HTTP
+      autenticada no container).
 6. [ ] Cartões + previsão de faturas (item 4.2).
 7. [ ] Fluxo de caixa passado/futuro e recorrentes por *x* meses (itens 3 e
       4.1).
@@ -275,8 +283,9 @@ relatórios avançados.
   app no Google Cloud; reavaliar vínculo/bloqueio antes de produção.
 - E-mail: Resend (API) implementado e domínio configurado; em dev a API
   envia e-mail real — testes só com o próprio endereço.
-- Contas: formato(s) de extrato, saldo guardado ou calculado, conciliação
-  contra duplicidade.
+- Contas: formatos aceitos (CSV/TXT/OFX/XLS/XLSX/PDF-texto) e saldo
+  calculado decididos em 30/12/2026; XLS binário (BIFF) e PDF escaneado
+  ficam de fora — reavaliar se um banco específico exigir.
 - Recorrentes: *x* meses padrão, detecção manual ou automática e critérios.
 - Cartões: valor total ou por parcela, arredondamento, fechamento/vencimento
   como dia do mês (limites de 30/31 dias) e contagem dupla compra × fatura.

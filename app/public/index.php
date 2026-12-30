@@ -6,6 +6,7 @@ require_once __DIR__ . '/../app/Bootstrap.php';
 
 use App\Controllers\AuthController;
 use App\Controllers\CategoriaController;
+use App\Controllers\ContaController;
 use App\Controllers\HomeController;
 use App\Controllers\ProfileController;
 use App\Core\Router;
@@ -44,6 +45,12 @@ $router->get('/categorias', [CategoriaController::class, 'index']);
 $router->post('/categorias', [CategoriaController::class, 'store']);
 $router->post('/categorias/renomear', [CategoriaController::class, 'rename']);
 $router->post('/categorias/mover', [CategoriaController::class, 'move']);
+
+// Contas bancárias (fragmento AJAX no #area-operacao da home;
+// acesso direto devolve a página completa; edição aceita upload de extrato)
+$router->get('/contas', [ContaController::class, 'index']);
+$router->post('/contas', [ContaController::class, 'store']);
+$router->post('/contas/editar', [ContaController::class, 'update']);
 
 // Meus dados (senha, e-mail de registro, vínculo Google)
 $router->get('/meus-dados', [ProfileController::class, 'show']);

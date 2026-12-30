@@ -16,7 +16,7 @@ SELECT 'CREATE DATABASE ${TEST_DB} OWNER "' || current_user || '"' WHERE NOT EXI
 )\gexec
 SQL
 
-for sql in docs/sql/001_autenticacao.sql docs/sql/002_categorias.sql; do
+for sql in docs/sql/001_autenticacao.sql docs/sql/002_categorias.sql docs/sql/003_contas_movimentos.sql; do
   echo "Aplicando $sql em $TEST_DB..."
   docker exec -i "$DB_CONTAINER" sh -c \
     'psql -U "$POSTGRES_USER" -d "'"$TEST_DB"'" -v ON_ERROR_STOP=1' < "$sql"
