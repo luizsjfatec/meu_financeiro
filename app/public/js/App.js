@@ -61,6 +61,12 @@ const App = {
             }
         });
 
+        document.addEventListener('change', (event) => {
+            if (event.target.matches('[data-ordenar-escopo]')) {
+                this.aplicarModoOrdenacao(event.target);
+            }
+        });
+
         document.addEventListener('input', (event) => {
             const field = event.target;
             if (field.dataset && field.dataset.validityrule) {
@@ -272,23 +278,56 @@ const App = {
         }
     },
 
-    // Preserva quais sublistas estavam abertas (e expande o pai recém-criado).
+    // Preserva quais sublistas estavam abertas (e expande o pai recém-criado)
+    // e quais checkboxes "Ordenar" estavam ligados.
     replaceArea(html, expandParentId) {
         const area = this.areaOperacao();
         if (!area) return;
         const expandidos = new Set();
         area.querySelectorAll('.subcategorias:not([hidden])').forEach((el) => expandidos.add(el.dataset.subcategoriasFor));
         if (expandParentId) expandidos.add(String(expandParentId));
+        const ordenando = new Set();
+        area.querySelectorAll('[data-ordenar-escopo]:checked').forEach((cb) => {
+            ordenando.add(cb.dataset.ordenarEscopo + '|' + (cb.dataset.parentId || ''));
+        });
         area.innerHTML = html;
-        expandidos.forEach((parentId) => {
-            const sub = area.querySelector('[data-subcategorias-for="' + CSS.escape(parentId) + '"]');
+        // Só uma nível 1 por vez: restaura apenas uma (o pai recém-criado,
+        // se houver; senão a última que estava aberta).
+        const unicoExpandido = expandParentId ? String(expandParentId) : [...expandidos].pop();
+        if (unicoExpandido) {
+            const sub = area.querySelector('[data-subcategorias-for="' + CSS.escape(unicoExpandido) + '"]');
             if (sub) {
                 sub.hidden = false;
-                const toggle = area.querySelector('[data-action="toggle-subcategorias"][data-parent-id="' + CSS.escape(parentId) + '"]');
+                const toggle = area.querySelector('[data-action="toggle-subcategorias"][data-parent-id="' + CSS.escape(unicoExpandido) + '"]');
                 if (toggle) toggle.setAttribute('aria-expanded', 'true');
+            }
+        }
+        ordenando.forEach((chave) => {
+            const [escopo, parentId] = chave.split('|');
+            const cb = parentId
+                ? area.querySelector('[data-ordenar-escopo="' + escopo + '"][data-parent-id="' + CSS.escape(parentId) + '"]')
+                : area.querySelector('[data-ordenar-escopo="' + escopo + '"]');
+            if (cb) {
+                cb.checked = true;
+                this.aplicarModoOrdenacao(cb);
             }
         });
         area.scrollIntoView({ block: 'start' });
+    },
+
+    // Modo Ordenar (checkbox ao lado do "Nova categoria/subcategoria"):
+    // desligado (padrão) só o botão de editar aparece; ligado, o editar
+    // some e os ↑/↓ aparecem no mesmo lugar.
+    aplicarModoOrdenacao(checkbox) {
+        const area = this.areaOperacao();
+        if (!area) return;
+        const seletor = checkbox.dataset.ordenarEscopo === 'filhos'
+            ? '[data-acoes-escopo="filhos"][data-parent-id="' + CSS.escape(checkbox.dataset.parentId) + '"]'
+            : '[data-acoes-escopo="raiz"]';
+        area.querySelectorAll(seletor).forEach((acoes) => {
+            acoes.querySelectorAll('[data-action="editar-categoria"]').forEach((botao) => { botao.hidden = checkbox.checked; });
+            acoes.querySelectorAll('[data-action="mover-categoria"]').forEach((botao) => { botao.hidden = !checkbox.checked; });
+        });
     },
 
     showAreaError(message) {
@@ -305,6 +344,18 @@ const App = {
         const container = button.closest('.categoria-item');
         const sub = container?.querySelector('[data-subcategorias-for="' + CSS.escape(button.dataset.parentId) + '"]');
         if (!sub) return;
+        const abrindo = sub.hidden;
+        if (abrindo) {
+            // Só uma nível 1 por vez: fecha as outras sublistas abertas.
+            const area = this.areaOperacao();
+            area?.querySelectorAll('.subcategorias:not([hidden])').forEach((outra) => {
+                if (outra !== sub) {
+                    outra.hidden = true;
+                    const outroToggle = area.querySelector('[data-action="toggle-subcategorias"][data-parent-id="' + CSS.escape(outra.dataset.subcategoriasFor) + '"]');
+                    if (outroToggle) outroToggle.setAttribute('aria-expanded', 'false');
+                }
+            });
+        }
         sub.hidden = !sub.hidden;
         button.setAttribute('aria-expanded', String(!sub.hidden));
     },
@@ -315,7 +366,12 @@ const App = {
         const area = this.areaOperacao();
         if (!area) return;
         area.querySelectorAll('[data-action="nova-categoria"], [data-action="nova-subcategoria"]')
-            .forEach((botao) => { botao.hidden = !visivel; });
+            .forEach((botao) => {
+                botao.hidden = !visivel;
+                // O checkbox "Ordenar" vai junto no mesmo topo.
+                const topo = botao.closest('.categorias-topo');
+                if (topo) topo.hidden = !visivel;
+            });
     },
 
     // Abre o formulário de nome na própria tela (sem servidor); o salvar

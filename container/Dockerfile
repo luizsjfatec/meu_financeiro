@@ -10,12 +10,17 @@ FROM php:8.4-apache
 # runtime (libpq.so.5) da extensão — instalado explicitamente para não ser
 # removido junto com libpq-dev.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libpq-dev libpq5 libcurl4-openssl-dev \
-    && docker-php-ext-install -j"$(nproc)" pdo_pgsql curl \
-    && apt-get purge -y libpq-dev libcurl4-openssl-dev \
+    && apt-get install -y --no-install-recommends libpq-dev libpq5 libcurl4-openssl-dev libzip-dev unzip \
+    && docker-php-ext-install -j"$(nproc)" pdo_pgsql curl zip \
+    && apt-get purge -y libpq-dev libcurl4-openssl-dev libzip-dev \
     && rm -rf /var/lib/apt/lists/*
 
 RUN a2enmod rewrite
+
+# Composer (só para dev: PHPUnit em app/vendor/, fora do git). O código é
+# volume, então `composer install` roda no container sobre o volume — não
+# aqui. Ver app/tests/README.md.
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # DocumentRoot em app/public; o código é montado por volume (docker-compose.yml),
 # então nada de app/ é copiado para a imagem.

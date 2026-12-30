@@ -14,6 +14,7 @@ id_rsa*
 vendor/
 node_modules/
 composer.lock
+.phpunit.cache/
 
 # Logs, cache e arquivos locais
 *.log

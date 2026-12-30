@@ -62,7 +62,10 @@ $nomeDoPai = static function (int $parentId) use ($arvore): string {
         </form>
     <?php endif; ?>
 
-    <p><button type="button" class="btn btn-secondary" data-action="nova-categoria"<?php echo !empty($formulario) ? ' hidden' : ''; ?>>+ Nova categoria</button></p>
+    <p class="categorias-topo"<?php echo !empty($formulario) ? ' hidden' : ''; ?>>
+        <button type="button" class="btn btn-secondary" data-action="nova-categoria"<?php echo !empty($formulario) ? ' hidden' : ''; ?>>+ Nova categoria</button>
+        <label class="ordenar-toggle"><input type="checkbox" data-ordenar-escopo="raiz"> Ordenar</label>
+    </p>
 
     <?php if ($arvore === []): ?>
         <p class="muted">Nenhuma categoria cadastrada ainda. Toque em “+ Nova categoria” para começar.</p>
@@ -77,20 +80,24 @@ $nomeDoPai = static function (int $parentId) use ($arvore): string {
                             <span class="categoria-nome"><?php echo e($pai['nome']); ?></span>
                             <span class="chevron" aria-hidden="true">▾</span>
                         </button>
-                        <span class="categoria-acoes">
-                            <button type="button" class="btn-acao" data-action="editar-categoria"
-                                    data-id="<?php echo e($pai['id']); ?>" data-nome="<?php echo e($pai['nome']); ?>">Editar</button>
-                            <button type="button" class="btn-acao" data-action="mover-categoria"
+                        <span class="categoria-acoes" data-acoes-escopo="raiz">
+                            <button type="button" class="btn-acao btn-acao--icone" data-action="editar-categoria"
+                                    data-id="<?php echo e($pai['id']); ?>" data-nome="<?php echo e($pai['nome']); ?>"
+                                    aria-label="Editar <?php echo e($pai['nome']); ?>" title="Editar"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                            <button type="button" class="btn-acao" data-action="mover-categoria" hidden
                                     data-id="<?php echo e($pai['id']); ?>" data-direcao="cima"
                                     <?php echo $i === 0 ? 'disabled' : ''; ?> aria-label="Mover <?php echo e($pai['nome']); ?> para cima">↑</button>
-                            <button type="button" class="btn-acao" data-action="mover-categoria"
+                            <button type="button" class="btn-acao" data-action="mover-categoria" hidden
                                     data-id="<?php echo e($pai['id']); ?>" data-direcao="baixo"
                                     <?php echo $i === count($arvore) - 1 ? 'disabled' : ''; ?> aria-label="Mover <?php echo e($pai['nome']); ?> para baixo">↓</button>
                         </span>
                     </div>
                     <div class="subcategorias" data-subcategorias-for="<?php echo e($pai['id']); ?>" hidden>
-                        <p><button type="button" class="btn btn-secondary" data-action="nova-subcategoria"
-                                   data-parent-id="<?php echo e($pai['id']); ?>"<?php echo !empty($formulario) ? ' hidden' : ''; ?>>+ Nova subcategoria</button></p>
+                        <p class="categorias-topo"<?php echo !empty($formulario) ? ' hidden' : ''; ?>>
+                            <button type="button" class="btn btn-secondary" data-action="nova-subcategoria"
+                                    data-parent-id="<?php echo e($pai['id']); ?>"<?php echo !empty($formulario) ? ' hidden' : ''; ?>>+ Nova subcategoria</button>
+                            <label class="ordenar-toggle"><input type="checkbox" data-ordenar-escopo="filhos" data-parent-id="<?php echo e($pai['id']); ?>"> Ordenar</label>
+                        </p>
                         <?php if ($pai['filhos'] === []): ?>
                             <p class="muted">Nenhuma subcategoria ainda.</p>
                         <?php else: ?>
@@ -102,13 +109,14 @@ $nomeDoPai = static function (int $parentId) use ($arvore): string {
                                                 <span class="categoria-codigo"><?php echo e($filho['codigo']); ?></span>
                                                 <span class="categoria-nome"><?php echo e($filho['nome']); ?></span>
                                             </span>
-                                            <span class="categoria-acoes">
-                                                <button type="button" class="btn-acao" data-action="editar-categoria"
-                                                        data-id="<?php echo e($filho['id']); ?>" data-nome="<?php echo e($filho['nome']); ?>">Editar</button>
-                                                <button type="button" class="btn-acao" data-action="mover-categoria"
+                                            <span class="categoria-acoes" data-acoes-escopo="filhos" data-parent-id="<?php echo e($pai['id']); ?>">
+                                                <button type="button" class="btn-acao btn-acao--icone" data-action="editar-categoria"
+                                                        data-id="<?php echo e($filho['id']); ?>" data-nome="<?php echo e($filho['nome']); ?>"
+                                                        aria-label="Editar <?php echo e($filho['nome']); ?>" title="Editar"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                                                <button type="button" class="btn-acao" data-action="mover-categoria" hidden
                                                         data-id="<?php echo e($filho['id']); ?>" data-direcao="cima"
                                                         <?php echo $j === 0 ? 'disabled' : ''; ?> aria-label="Mover <?php echo e($filho['nome']); ?> para cima">↑</button>
-                                                <button type="button" class="btn-acao" data-action="mover-categoria"
+                                                <button type="button" class="btn-acao" data-action="mover-categoria" hidden
                                                         data-id="<?php echo e($filho['id']); ?>" data-direcao="baixo"
                                                         <?php echo $j === count($pai['filhos']) - 1 ? 'disabled' : ''; ?> aria-label="Mover <?php echo e($filho['nome']); ?> para baixo">↓</button>
                                             </span>

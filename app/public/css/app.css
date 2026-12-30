@@ -219,15 +219,19 @@ body.menu-open { overflow: hidden; }
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 0.75rem;
-    padding: 0.75rem 1rem;
+    padding: 0.375rem 1rem;
 }
-.categoria-linha { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.categorias-topo { display: flex; align-items: center; gap: 1rem; flex-wrap: nowrap; }
+.categorias-topo .btn { width: auto; margin-bottom: 0; flex-shrink: 0; }
+.ordenar-toggle { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+.categoria-linha { display: flex; align-items: center; gap: 0.5rem; flex-wrap: nowrap; }
 .categoria-toggle, .categoria-toggle-static {
-    display: inline-flex; align-items: center; gap: 0.5rem;
+    display: inline-flex; align-items: center; gap: 0.5rem; flex: 1 1 auto; min-width: 0;
     background: transparent; border: 0; padding: 0.25rem;
     font: inherit; font-weight: 600; color: inherit; cursor: pointer;
     text-align: left;
 }
+.categoria-nome { overflow-wrap: break-word; }
 .categoria-toggle-static { cursor: default; }
 .categoria-toggle .chevron { transition: transform 0.15s ease; font-size: 0.8em; }
 .categoria-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
@@ -237,12 +241,13 @@ body.menu-open { overflow: hidden; }
     background: #eef2f8; border: 1px solid var(--border); border-radius: 0.35rem;
     padding: 0.1rem 0.4rem; white-space: nowrap;
 }
-.categoria-acoes { margin-left: auto; display: inline-flex; gap: 0.25rem; }
+.categoria-acoes { margin-left: auto; display: inline-flex; gap: 0.25rem; flex-shrink: 0; }
 .btn-acao {
     border: 1px solid var(--border); background: #fff; color: var(--primary);
     border-radius: 0.5rem; padding: 0.4rem 0.6rem; font: inherit; font-size: 0.9rem;
     font-weight: 600; cursor: pointer;
 }
+.btn-acao--icone { padding: 0.4rem 0.55rem; line-height: 1; }
 .btn-acao:disabled { opacity: 0.4; cursor: default; }
 .btn-acao:not(:disabled):hover, .btn-acao:not(:disabled):focus-visible { background: #eef2f8; }
 .subcategorias { margin-top: 0.375rem; }

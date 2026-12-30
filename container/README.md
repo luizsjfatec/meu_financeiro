@@ -60,10 +60,12 @@ o `db` sobe com credencial vazia e o `web` sem as variáveis do `.env`.
   coletor local (Mailpit) e sem PHPMailer/Mailgun do rascunho. Envio usa
   `curl` + `RESEND_*` do `.env`; em dev a API envia e-mail real — testar só
   com o próprio endereço.
-- **Composer:** nenhuma dependência ainda (Resend é chamada REST via
-  `curl`, sem SDK). Quando surgir a primeira dependência, instalar no
-  build da imagem (`vendor/` fora do versionamento) e montar o código sem
-  sobrescrever `vendor/`.
+- **Composer:** só dev — PHPUnit 11 (`app/composer.json`,
+  `require-dev`), instalado com `docker exec ... composer install` sobre
+  o volume; `vendor/` e `composer.lock` fora do versionamento. O
+  binário do Composer entra na imagem (`COPY --from=composer:2`), junto
+  com a extensão `zip` (necessária para baixar pacotes). Resend segue
+  como chamada REST via `curl`, sem SDK. Ver `app/tests/README.md`.
 
 ## Validação
 
