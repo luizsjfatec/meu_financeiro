@@ -33,7 +33,10 @@ e-mail real é enviado e nenhum OAuth real é tentado.
 
 - `tests/Unit/` — lógica sem banco: `View::escape`/componentes,
   `GoogleAuthService` (state de uso único, `isGmailEmail`, rejeitos
-  estruturais de `verifyIdToken`) e `Auth` (CSRF).
+  estruturais de `verifyIdToken`), `Auth` (CSRF) e o contrato HTML do
+  painel de categorias (`CategoriasPainelTest`: ícone de editar, checkbox
+  Ordenar por escopo, ↑/↓ ocultos por padrão, `data-acoes-escopo` — o que
+  o `App.js` depende; CSS/JS em si não são exercitados aqui).
 - `tests/Integration/` — Services contra o Postgres real
   (`TestCaseBase` limpa as tabelas com `TRUNCATE ... RESTART IDENTITY
   CASCADE` antes de cada caso): `CategoriaService` (códigos

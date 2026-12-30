@@ -290,13 +290,22 @@ Decisões já assumidas (confirmar no planejamento):
   `<div id="area-operacao">` com `Views/home/partials/area_operacao.php`
   (acesso rápido). O item **Categorias** dos menus mobile/desktop usa
   `data-action="abrir-area" data-url="/categorias"`; o `App.js` faz `fetch`
-  e substitui o `#area-operacao` (`App.loadArea`/`replaceArea`, que preserva
-  quais sublistas estavam abertas). `GET /home` em AJAX devolve só o
-  `area_operacao` para o botão "← Início" voltar sem reload. Expandir um
-  nível 1, abrir o formulário de nome (novo/editar) e salvar/mover são
-  locais via JS delegado (`data-action`/`data-form`); o servidor revalida
-  e devolve o painel. Formulários criados pelo JS usam o token CSRF de
-  `<meta name="csrf">` do `layout/head`.
+  e substitui o `#area-operacao` (`App.loadArea`/`replaceArea`, que
+  preserva a sublista aberta — no máximo uma: é acordeão, só uma nível 1
+  expandida por vez, também no `toggleSubcategorias`). `GET /home` em AJAX
+  devolve só o `area_operacao` para o botão "← Início" voltar sem reload.
+  Expandir um nível 1, abrir o formulário de nome (novo/editar) e salvar/
+  mover são locais via JS delegado (`data-action`/`data-form`); o servidor
+  revalida e devolve o painel. Formulários criados pelo JS usam o token CSRF
+  de `<meta name="csrf">` do `layout/head`.
+- **Ordenar na tela (só apresentação, não muda regra):** cada item tem
+  botão de editar como ícone Font Awesome (`fa-pen-to-square`, CDN no
+  `layout/head`). Ao lado de "+ Nova categoria" e de cada "+ Nova
+  subcategoria" há um checkbox **Ordenar** por escopo (nível 1 ou os
+  filhos daquele pai): desligado (padrão) só o editar aparece; ligado, o
+  editar some e os ↑/↓ aparecem no mesmo lugar. Com um formulário aberto,
+  os topos "Nova + Ordenar" ficam ocultos. O estado do checkbox é
+  preservado pelo `replaceArea` junto com a sublista aberta.
 
 ## Convenções
 
