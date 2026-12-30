@@ -25,5 +25,18 @@
         atualização de Readme.md e arquivos de planejamento
         rascunho de menu mobile e desktop com endpoints fakes
         cadastro de categorias
+        cadastro de contas bancárias
+        tem um problema com o volume de contexto sendo enviao
+            e acionamentos paralelos do modelo MAI
+            LuizEduardo informou e colocou meu ip em whitelist
+            pesquisa geral sobre possibilidades de resolver isso
+
+2026-12-30 
+    11:45-12:15 17:15-18:30
+        cadastro de contas, ajustes de layout 
+            A LLM Muse Glimer levou 1h para tratar isso
+            Análise da sessão deu 3.472.615 tokens trafegados
+                sendo 33.250 tokens de respostas da LLM
+                
 
         
