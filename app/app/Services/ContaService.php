@@ -9,10 +9,12 @@ use DateTimeImmutable;
 use PDOException;
 
 /**
- * Cadastro de contas bancárias, por usuário. Criação usa só ordem,
- * apelido, descrição e tipo. Edição permite os mesmos campos mais a
+ * Cadastro de contas bancárias, por usuário. Criação usa apelido,
+ * descrição e tipo; a `ordem` é atribuída automaticamente (última + 1)
+ * e não vem do formulário. Edição permite os mesmos campos mais a
  * base de saldo (data de início + saldo anterior) — ou upload de
- * extrato, que captura a base do arquivo (ver ImportacaoExtratoService).
+ * extrato, que captura a base do arquivo (ver ImportacaoExtratoService)
+ * — sem alterar a ordem, que só muda ao mover na lista.
  */
 final class ContaService
 {
@@ -44,17 +46,21 @@ final class ContaService
     public function criar(int $usuarioId, array $input): array
     {
         $dados = $this->extrairCampos($input);
-        $errors = $this->validarCampos($usuarioId, $dados, null);
+        $errors = $this->validarCampos($usuarioId, $dados);
         if ($errors !== []) {
             return ['success' => false, 'errors' => $errors, 'old' => $dados, 'aviso' => null];
         }
         try {
+            $ordem = $this->contas->proximaOrdem($usuarioId);
+            if ($ordem > self::ORDEM_MAX) {
+                return ['success' => false, 'errors' => ['apelido' => 'Limite de ' . self::ORDEM_MAX . ' contas atingido.'], 'old' => $dados, 'aviso' => null];
+            }
             $this->contas->create(
                 $usuarioId,
                 $dados['apelido'],
                 $dados['descricao'],
                 $dados['tipo'],
-                $dados['ordem']
+                $ordem
             );
         } catch (PDOException $e) {
             error_log('Falha ao criar conta: ' . $e->getMessage());
@@ -91,7 +97,7 @@ final class ContaService
         if ($temUpload) {
             // Salva os campos do cadastro e delega a base ao extrato.
             try {
-                $this->contas->update($id, $usuarioId, $dados['apelido'], $dados['descricao'], $dados['tipo'], $dados['ordem']);
+                $this->contas->update($id, $usuarioId, $dados['apelido'], $dados['descricao'], $dados['tipo']);
             } catch (PDOException $e) {
                 error_log('Falha ao editar conta: ' . $e->getMessage());
                 return ['success' => false, 'errors' => ['apelido' => 'Não foi possível salvar agora. Tente de novo.'], 'old' => $dados, 'aviso' => null];
@@ -108,7 +114,7 @@ final class ContaService
             return ['success' => false, 'errors' => $base['errors'], 'old' => $dados, 'aviso' => null];
         }
         try {
-            $this->contas->update($id, $usuarioId, $dados['apelido'], $dados['descricao'], $dados['tipo'], $dados['ordem']);
+            $this->contas->update($id, $usuarioId, $dados['apelido'], $dados['descricao'], $dados['tipo']);
             $this->contas->updateBase($id, $usuarioId, $base['data_inicio'], $base['saldo_anterior_centavos']);
         } catch (PDOException $e) {
             error_log('Falha ao editar conta: ' . $e->getMessage());
@@ -117,7 +123,7 @@ final class ContaService
         return ['success' => true, 'errors' => [], 'old' => [], 'aviso' => null];
     }
 
-    /** @return array{apelido:string, descricao:?string, tipo:string, ordem:int} */
+    /** @return array{apelido:string, descricao:?string, tipo:string} */
     private function extrairCampos(array $input): array
     {
         $apelido = trim((string) ($input['apelido'] ?? ''));
@@ -126,8 +132,60 @@ final class ContaService
             'apelido' => $apelido,
             'descricao' => $descricao === '' ? null : $descricao,
             'tipo' => (string) ($input['tipo'] ?? ''),
-            'ordem' => (int) ($input['ordem'] ?? 0),
         ];
+    }
+
+    /**
+     * Move uma conta para cima ou para baixo na lista, trocando `ordem`
+     * com o vizinho. `id` nunca muda.
+     *
+     * @return array{success:bool, errors:array<string,string>, old:array<string,mixed>, aviso:?string}
+     */
+    public function mover(int $usuarioId, array $input): array
+    {
+        $id = (int) ($input['id'] ?? 0);
+        $direcao = (string) ($input['direcao'] ?? '');
+        $old = ['id' => $id, 'direcao' => $direcao];
+
+        if ($id <= 0 || !in_array($direcao, ['cima', 'baixo'], true)) {
+            return ['success' => false, 'errors' => ['id' => 'Movimento inválido.'], 'old' => $old, 'aviso' => null];
+        }
+        $conta = $this->contas->findByIdForUser($id, $usuarioId);
+        if ($conta === null) {
+            return ['success' => false, 'errors' => ['id' => 'Conta não encontrada.'], 'old' => $old, 'aviso' => null];
+        }
+
+        $contas = $this->contas->listarPorUsuario($usuarioId);
+        $posicao = null;
+        foreach ($contas as $i => $item) {
+            if ((int) $item['id'] === $id) {
+                $posicao = $i;
+                break;
+            }
+        }
+        if ($posicao === null) {
+            return ['success' => false, 'errors' => ['id' => 'Conta não encontrada.'], 'old' => $old, 'aviso' => null];
+        }
+
+        $vizinho = $direcao === 'cima' ? ($contas[$posicao - 1] ?? null) : ($contas[$posicao + 1] ?? null);
+        if ($vizinho === null) {
+            return ['success' => false, 'errors' => ['id' => $direcao === 'cima' ? 'Já está no início da lista.' : 'Já está no fim da lista.'], 'old' => $old, 'aviso' => null];
+        }
+
+        try {
+            $this->contas->trocarOrdem(
+                $id,
+                (int) $conta['ordem'],
+                (int) $vizinho['id'],
+                (int) $vizinho['ordem'],
+                $usuarioId
+            );
+        } catch (PDOException $e) {
+            error_log('Falha ao mover conta: ' . $e->getMessage());
+            return ['success' => false, 'errors' => ['id' => 'Não foi possível mover agora. Tente de novo.'], 'old' => $old, 'aviso' => null];
+        }
+
+        return ['success' => true, 'errors' => [], 'old' => [], 'aviso' => null];
     }
 
     /** @return array{errors:array<string,string>, data_inicio:?string, saldo_anterior_centavos:?int} */
@@ -152,8 +210,8 @@ final class ContaService
         return ['errors' => $errors, 'data_inicio' => $dataValida, 'saldo_anterior_centavos' => $saldo];
     }
 
-    /** @param array{apelido:string, descricao:?string, tipo:string, ordem:int} $dados @return array<string,string> */
-    private function validarCampos(int $usuarioId, array $dados, ?int $excluirId): array
+    /** @param array{apelido:string, descricao:?string, tipo:string} $dados @return array<string,string> */
+    private function validarCampos(int $usuarioId, array $dados, ?int $excluirId = null): array
     {
         $errors = [];
         if ($dados['apelido'] === '') {
@@ -168,11 +226,6 @@ final class ContaService
         }
         if (!in_array($dados['tipo'], self::TIPOS, true)) {
             $errors['tipo'] = 'O tipo precisa ser ContaCorrente ou Investimento.';
-        }
-        if ($dados['ordem'] < 1 || $dados['ordem'] > self::ORDEM_MAX) {
-            $errors['ordem'] = 'A ordem precisa ser um número entre 1 e ' . self::ORDEM_MAX . '.';
-        } elseif ($this->contas->existeOrdem($usuarioId, $dados['ordem'], $excluirId)) {
-            $errors['ordem'] = 'Já existe uma conta com esta ordem.';
         }
         return $errors;
     }

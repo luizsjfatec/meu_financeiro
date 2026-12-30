@@ -15,7 +15,8 @@ $formatarData = static fn (?string $data): string => $data !== null ? date('d/m/
 
     <h2>Contas</h2>
     <p class="muted">O <strong>apelido</strong> (até 20 caracteres) é a referência desta conta nas
-        outras telas. A <strong>ordem</strong> define a posição na lista.</p>
+        outras telas. A <strong>ordem</strong> é definida automaticamente na inclusão e pode ser
+        reorganizada na lista, com o modo <strong>Ordenar</strong>.</p>
 
     <?php if (!empty($aviso)): ?>
         <p class="notice" role="status"><?php echo e($aviso); ?></p>
@@ -40,11 +41,6 @@ $formatarData = static fn (?string $data): string => $data !== null ? date('d/m/
                 <input type="hidden" name="id" value="<?php echo e((int) ($formOld['id'] ?? 0)); ?>">
             <?php endif; ?>
             <h3><?php echo $ehCriar ? 'Nova conta' : 'Editar conta'; ?></h3>
-            <?php echo \App\Core\View::component('form/input', [
-                'name' => 'ordem', 'label' => 'Ordem', 'type' => 'number',
-                'value' => $formOld['ordem'] ?? '', 'error' => $errors['ordem'] ?? null,
-                'required' => true,
-            ]); ?>
             <?php echo \App\Core\View::component('form/input', [
                 'name' => 'apelido', 'label' => 'Apelido (até 20 caracteres)', 'type' => 'text',
                 'value' => $formOld['apelido'] ?? '', 'error' => $errors['apelido'] ?? null,
@@ -126,15 +122,16 @@ $formatarData = static fn (?string $data): string => $data !== null ? date('d/m/
         <?php endif; ?>
     <?php endif; ?>
 
-    <p<?php echo !empty($formulario) ? ' hidden' : ''; ?>>
+    <p class="contas-topo"<?php echo !empty($formulario) ? ' hidden' : ''; ?>>
         <button type="button" class="btn btn-secondary" data-action="nova-conta">+ Nova conta</button>
+        <label class="ordenar-toggle"><input type="checkbox" data-ordenar-escopo="contas"> Ordenar</label>
     </p>
 
     <?php if ($contas === []): ?>
         <p class="muted">Nenhuma conta cadastrada ainda. Toque em “+ Nova conta” para começar.</p>
     <?php else: ?>
         <ul class="contas-lista">
-            <?php foreach ($contas as $conta): ?>
+            <?php foreach ($contas as $i => $conta): ?>
                 <li class="conta-item">
                     <div>
                         <strong><?php echo e($conta['apelido']); ?></strong>
@@ -146,16 +143,23 @@ $formatarData = static fn (?string $data): string => $data !== null ? date('d/m/
                             <span class="muted">· Desde <?php echo e($formatarData($conta['data_inicio'])); ?></span>
                         <?php endif; ?>
                     </div>
-                    <button type="button" class="btn-acao btn-acao--icone" data-action="editar-conta"
-                            data-id="<?php echo e($conta['id']); ?>"
-                            data-ordem="<?php echo e($conta['ordem']); ?>"
-                            data-apelido="<?php echo e($conta['apelido']); ?>"
-                            data-descricao="<?php echo e($conta['descricao'] ?? ''); ?>"
-                            data-tipo="<?php echo e($conta['tipo']); ?>"
-                            data-data-inicio="<?php echo e($conta['data_inicio'] ?? ''); ?>"
-                            aria-label="Editar <?php echo e($conta['apelido']); ?>" title="Editar">
-                        <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
-                    </button>
+                    <span class="conta-acoes" data-acoes-escopo="contas">
+                        <button type="button" class="btn-acao btn-acao--icone" data-action="editar-conta"
+                                data-id="<?php echo e($conta['id']); ?>"
+                                data-apelido="<?php echo e($conta['apelido']); ?>"
+                                data-descricao="<?php echo e($conta['descricao'] ?? ''); ?>"
+                                data-tipo="<?php echo e($conta['tipo']); ?>"
+                                data-data-inicio="<?php echo e($conta['data_inicio'] ?? ''); ?>"
+                                aria-label="Editar <?php echo e($conta['apelido']); ?>" title="Editar">
+                            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="btn-acao" data-action="mover-conta" hidden
+                                data-id="<?php echo e($conta['id']); ?>" data-direcao="cima"
+                                <?php echo $i === 0 ? 'disabled' : ''; ?> aria-label="Mover <?php echo e($conta['apelido']); ?> para cima">↑</button>
+                        <button type="button" class="btn-acao" data-action="mover-conta" hidden
+                                data-id="<?php echo e($conta['id']); ?>" data-direcao="baixo"
+                                <?php echo $i === count($contas) - 1 ? 'disabled' : ''; ?> aria-label="Mover <?php echo e($conta['apelido']); ?> para baixo">↓</button>
+                    </span>
                 </li>
             <?php endforeach; ?>
         </ul>

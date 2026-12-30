@@ -64,11 +64,16 @@ const App = {
                 this.openContaForm({ action: '/contas', dataForm: 'conta-criar', heading: 'Nova conta', insertBefore: novaConta.closest('p') });
                 return;
             }
+            const moverConta = event.target.closest('[data-action="mover-conta"]');
+            if (moverConta && !moverConta.disabled) {
+                this.moverConta(moverConta.dataset.id, moverConta.dataset.direcao);
+                return;
+            }
             const editarConta = event.target.closest('[data-action="editar-conta"]');
             if (editarConta) {
                 this.openContaForm({
                     action: '/contas/editar', dataForm: 'conta-editar', heading: 'Editar conta',
-                    id: editarConta.dataset.id, ordem: editarConta.dataset.ordem,
+                    id: editarConta.dataset.id,
                     apelido: editarConta.dataset.apelido, descricao: editarConta.dataset.descricao,
                     tipo: editarConta.dataset.tipo, dataInicio: editarConta.dataset.dataInicio,
                     insertAfter: editarConta.closest('.conta-item'),
@@ -343,12 +348,25 @@ const App = {
     aplicarModoOrdenacao(checkbox) {
         const area = this.areaOperacao();
         if (!area) return;
-        const seletor = checkbox.dataset.ordenarEscopo === 'filhos'
-            ? '[data-acoes-escopo="filhos"][data-parent-id="' + CSS.escape(checkbox.dataset.parentId) + '"]'
-            : '[data-acoes-escopo="raiz"]';
+        let seletor;
+        let editarAction;
+        let moverAction;
+        if (checkbox.dataset.ordenarEscopo === 'contas') {
+            seletor = '[data-acoes-escopo="contas"]';
+            editarAction = 'editar-conta';
+            moverAction = 'mover-conta';
+        } else if (checkbox.dataset.ordenarEscopo === 'filhos') {
+            seletor = '[data-acoes-escopo="filhos"][data-parent-id="' + CSS.escape(checkbox.dataset.parentId) + '"]';
+            editarAction = 'editar-categoria';
+            moverAction = 'mover-categoria';
+        } else {
+            seletor = '[data-acoes-escopo="raiz"]';
+            editarAction = 'editar-categoria';
+            moverAction = 'mover-categoria';
+        }
         area.querySelectorAll(seletor).forEach((acoes) => {
-            acoes.querySelectorAll('[data-action="editar-categoria"]').forEach((botao) => { botao.hidden = checkbox.checked; });
-            acoes.querySelectorAll('[data-action="mover-categoria"]').forEach((botao) => { botao.hidden = !checkbox.checked; });
+            acoes.querySelectorAll('[data-action="' + editarAction + '"]').forEach((botao) => { botao.hidden = checkbox.checked; });
+            acoes.querySelectorAll('[data-action="' + moverAction + '"]').forEach((botao) => { botao.hidden = !checkbox.checked; });
         });
     },
 
@@ -470,10 +488,11 @@ const App = {
         });
     },
 
-    // Abre o formulário de conta (criar: só ordem/apelido/descrição/tipo;
-    // editar: também data de início, saldo anterior e upload de extrato,
-    // que tem prioridade sobre os campos manuais). O servidor revalida.
-    openContaForm({ action, dataForm, heading, id, ordem, apelido, descricao, tipo, dataInicio, insertBefore, insertAfter }) {
+    // Abre o formulário de conta (criar: apelido/descrição/tipo, ordem
+    // automática no servidor; editar: também data de início, saldo
+    // anterior e upload de extrato, que tem prioridade sobre os campos
+    // manuais). O servidor revalida.
+    openContaForm({ action, dataForm, heading, id, apelido, descricao, tipo, dataInicio, insertBefore, insertAfter }) {
         const area = this.areaOperacao();
         if (!area) return;
         area.querySelectorAll('form[data-form^="conta-"]').forEach((form) => form.remove());
@@ -532,7 +551,6 @@ const App = {
             return input;
         };
 
-        addField('ordem', 'Ordem', 'number', ordem || '', { required: true, min: 1, max: 9999 });
         addField('apelido', 'Apelido (até 20 caracteres)', 'text', apelido || '', { required: true, maxLength: 20, validityrule: 'required' });
         addField('descricao', 'Descrição (até 100 caracteres)', 'text', descricao || '', { maxLength: 100 });
         addField('tipo', 'Tipo', 'select', tipo || 'ContaCorrente');
@@ -591,6 +609,24 @@ const App = {
         body.append('direcao', direcao);
         try {
             const response = await fetch('/categorias/mover', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body,
+            });
+            if (!response.ok) throw new Error('Falha ao mover (' + response.status + ')');
+            this.replaceArea(await response.text());
+        } catch (error) {
+            this.showAreaError('Não foi possível mover agora. Tente de novo.');
+        }
+    },
+
+    async moverConta(id, direcao) {
+        const body = new FormData();
+        body.append('_csrf', this.csrfToken());
+        body.append('id', id);
+        body.append('direcao', direcao);
+        try {
+            const response = await fetch('/contas/mover', {
                 method: 'POST',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
                 body,

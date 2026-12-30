@@ -1,0 +1,29 @@
+2026-12-28 (total 3h15)
+    16:30-18:30
+        preparação, especificação geral
+        preparação de extensão openCode no vsCode
+        definição do github
+        construção dos rascunhos com documentação
+    20:45-21:30 22:30-23:00
+        openCode analisar /var/www/html/academia para obter padrão geral
+        analise da questão do email smtp
+            verificar pelo chatgpt qual opção
+            conclusão: serviço resend com api para email transacional
+            conta criada 
+            teste de api ok
+            configurado dominio e integrado na cloudflare para lsoares.dev.br
+            documentação da API: https://resend.com/docs/api-reference/introduction
+        iniciar construção do container docker
+        testes, análises em geral
+        análise das pendências na documentação
+2026-12-29
+    09:30-12:15 16:00-18:30 19:00-19:30 20:30-21:15 22:00-22:45 23:15-24:00
+        questão do Google Auth
+            criado o projeto no console e config inicial do google auth
+            implementado, testado, tinha bug, corrigido, tinha outro bug, corrigido
+        implementados ícones e favicon 
+        atualização de Readme.md e arquivos de planejamento
+        rascunho de menu mobile e desktop com endpoints fakes
+        cadastro de categorias
+
+        

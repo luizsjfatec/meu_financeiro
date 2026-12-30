@@ -51,6 +51,7 @@ $router->post('/categorias/mover', [CategoriaController::class, 'move']);
 $router->get('/contas', [ContaController::class, 'index']);
 $router->post('/contas', [ContaController::class, 'store']);
 $router->post('/contas/editar', [ContaController::class, 'update']);
+$router->post('/contas/mover', [ContaController::class, 'move']);
 
 // Meus dados (senha, e-mail de registro, vínculo Google)
 $router->get('/meus-dados', [ProfileController::class, 'show']);

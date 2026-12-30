@@ -6,10 +6,12 @@ namespace App\Repositories;
 
 use App\Core\Database;
 use PDO;
+use PDOException;
 
 /**
  * Contas bancárias por usuário. `id` é a PK (ligada aos lançamentos);
- * `ordem` é só apresentação, editável pelo usuário. Saldo atual é
+ * `ordem` é só apresentação: atribuída automaticamente (última + 1) na
+ * criação e só muda ao trocar com o vizinho. Saldo atual é
  * calculado na leitura: saldo anterior (se houver) + soma de todos os
  * lançamentos da conta.
  *
@@ -72,18 +74,44 @@ final class ContaRepository
         return $stmt->fetch() !== false;
     }
 
-    public function existeOrdem(int $usuarioId, int $ordem, ?int $excluirId = null): bool
+    /** Próxima ordem livre: última ordem do usuário + 1 (1 se não houver contas). */
+    public function proximaOrdem(int $usuarioId): int
     {
-        $sql = 'SELECT 1 FROM contas
-                WHERE usuario_id = :usuario_id AND ordem = :ordem';
-        $params = ['usuario_id' => $usuarioId, 'ordem' => $ordem];
-        if ($excluirId !== null) {
-            $sql .= ' AND id <> :excluir_id';
-            $params['excluir_id'] = $excluirId;
+        $stmt = $this->pdo->prepare(
+            'SELECT COALESCE(MAX(ordem), 0) + 1 FROM contas WHERE usuario_id = :usuario_id'
+        );
+        $stmt->execute(['usuario_id' => $usuarioId]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Troca `ordem` de duas contas do mesmo usuário, numa transação.
+     * Um único UPDATE com CASE não serve: o Postgres verifica o índice
+     * único linha a linha. A sentinela é MAX(ordem)+1 do usuário
+     * (livre e dentro do CHECK 1..9999 — diferente das categorias, que
+     * usam 0, contas não admitem valor fora da faixa).
+     */
+    public function trocarOrdem(int $idA, int $ordemA, int $idB, int $ordemB, int $usuarioId): void
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT COALESCE(MAX(ordem), 0) + 1 FROM contas WHERE usuario_id = :usuario_id'
+            );
+            $stmt->execute(['usuario_id' => $usuarioId]);
+            $sentinela = (int) $stmt->fetchColumn();
+
+            $this->pdo->prepare('UPDATE contas SET ordem = :ordem, atualizado_em = now() WHERE id = :id AND usuario_id = :usuario_id')
+                ->execute(['ordem' => $sentinela, 'id' => $idA, 'usuario_id' => $usuarioId]);
+            $this->pdo->prepare('UPDATE contas SET ordem = :ordem, atualizado_em = now() WHERE id = :id AND usuario_id = :usuario_id')
+                ->execute(['ordem' => $ordemA, 'id' => $idB, 'usuario_id' => $usuarioId]);
+            $this->pdo->prepare('UPDATE contas SET ordem = :ordem, atualizado_em = now() WHERE id = :id AND usuario_id = :usuario_id')
+                ->execute(['ordem' => $ordemB, 'id' => $idA, 'usuario_id' => $usuarioId]);
+            $this->pdo->commit();
+        } catch (PDOException $e) {
+            $this->pdo->rollBack();
+            throw $e;
         }
-        $stmt = $this->pdo->prepare($sql . ' LIMIT 1');
-        $stmt->execute($params);
-        return $stmt->fetch() !== false;
     }
 
     public function create(
@@ -106,25 +134,23 @@ final class ContaRepository
         return (int) $stmt->fetchColumn();
     }
 
-    /** Edita os campos do cadastro (sem tocar em data_inicio/saldo anterior). */
+    /** Edita os campos do cadastro (sem tocar em ordem, data_inicio/saldo anterior). */
     public function update(
         int $id,
         int $usuarioId,
         string $apelido,
         ?string $descricao,
-        string $tipo,
-        int $ordem
+        string $tipo
     ): void {
         $stmt = $this->pdo->prepare(
             'UPDATE contas
-             SET apelido = :apelido, descricao = :descricao, tipo = :tipo, ordem = :ordem,
+             SET apelido = :apelido, descricao = :descricao, tipo = :tipo,
                  atualizado_em = now()
              WHERE id = :id AND usuario_id = :usuario_id'
         );
         $stmt->bindValue(':apelido', $apelido, PDO::PARAM_STR);
         $stmt->bindValue(':descricao', $descricao, $descricao === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
         $stmt->bindValue(':tipo', $tipo, PDO::PARAM_STR);
-        $stmt->bindValue(':ordem', $ordem, PDO::PARAM_INT);
         $stmt->bindValue(':id', $id, PDO::PARAM_INT);
         $stmt->bindValue(':usuario_id', $usuarioId, PDO::PARAM_INT);
         $stmt->execute();

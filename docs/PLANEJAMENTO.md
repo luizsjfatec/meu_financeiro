@@ -150,7 +150,8 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
 
 - [x] Cadastro de **contas bancárias** — pode haver mais de uma — com saldo
       de cada uma. **Feito em 30/12/2026:** `docs/sql/003_contas_movimentos.sql`,
-      tela em `/contas` (ordem editável, apelido ≤ 20, descrição ≤ 100,
+      tela em `/contas` (ordem automática — última + 1 — reorganizada na
+      lista com o modo Ordenar, apelido ≤ 20, descrição ≤ 100,
       tipo ContaCorrente/Investimento). Saldo **calculado** (base manual de
       data de início + saldo anterior, ou do extrato mais antigo, somando os
       lançamentos) — nada de saldo guardado.

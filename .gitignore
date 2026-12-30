@@ -27,6 +27,8 @@ Thumbs.db
 # IDE / editor
 .idea/
 .vscode/
+# Estado de sessão do OpenCode (gerado localmente, não versionar)
+.session-state.md
 *.swp
 *~
 

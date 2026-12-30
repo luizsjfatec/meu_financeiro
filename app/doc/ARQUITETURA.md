@@ -310,7 +310,7 @@ Decisões já assumidas (confirmar no planejamento):
 ## Contas e importação de extratos (implementadas em 30/12/2026 — `docs/sql/003_contas_movimentos.sql`)
 
 - **Tabelas:** `contas` (id BIGSERIAL PK invisível, usuario_id, ordem
-  editável pelo usuário, apelido ≤ 20, descrição ≤ 100, tipo
+  automática (última + 1) e só trocada ao mover na lista, apelido ≤ 20, descrição ≤ 100, tipo
   `ContaCorrente`/`Investimento`, data_inicio + saldo_anterior_centavos —
   base manual opcional, preenchida na edição), `importacoes_extrato`
   (controle da importação: criado_em, conta, data_inicial/final, saldos
@@ -324,8 +324,9 @@ Decisões já assumidas (confirmar no planejamento):
 - **Dinheiro em centavos `BIGINT`**, nunca float: `App\Services\Moeda`
   faz parse/format de valores BR (`1.234,56`, `(50,00)`, `1234.56`).
   Apelido único por usuário (case-insensitive); `ordem` única por usuário.
-- **Criação** só com ordem/apelido/descrição/tipo. **Edição** aceita a
-  base manual (data de início + saldo anterior, sempre juntas) **ou**
+- **Criação** só com apelido/descrição/tipo (a `ordem` é atribuída
+  automaticamente, última + 1, e não aparece no formulário). **Edição**
+  aceita a base manual (data de início + saldo anterior, sempre juntas) **ou**
   upload de extrato: o extrato mais antigo ainda sem base define
   `data_inicio`/`saldo_anterior` (só quando ainda nulos).
 - **Parsers sem dependências novas** (`App\Services\ExtratoParser`):
@@ -350,9 +351,11 @@ Decisões já assumidas (confirmar no planejamento):
   upload. Instrução na tela: importar do extrato mais antigo, sugerido
   máx. 1 ano por vez.
 - **Tela:** `ContaController` (`GET/POST /contas`, `POST /contas/editar`
-  com `$_FILES['arquivo']`) + `Views/contas/partials/painel.php`, mesmo
-  padrão AJAX das categorias; o formulário de edição mostra o histórico
-  de importações da conta. `ImportacaoExtratoService` orquestra
+  com `$_FILES['arquivo']`, `POST /contas/mover`) +
+  `Views/contas/partials/painel.php`, mesmo padrão AJAX das categorias;
+  o modo **Ordenar** da lista mostra ↑/↓ (troca de `ordem` com o
+  vizinho, como nas categorias); o formulário de edição mostra o
+  histórico de importações da conta. `ImportacaoExtratoService` orquestra
   parse → registro → dedup → recálculo de ajustes numa transação.
 
 ## Convenções

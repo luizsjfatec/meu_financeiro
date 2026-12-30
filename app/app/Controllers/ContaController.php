@@ -79,6 +79,13 @@ final class ContaController
             : ['errors' => $result['errors'], 'old' => $result['old'], 'formulario' => ['acao' => 'criar', 'old' => $result['old']]]);
     }
 
+    public function move(): void
+    {
+        $this->exigirAutenticacao();
+        $result = (new ContaService())->mover((int) Auth::userId(), $_POST);
+        $this->responder($result['success'] ? [] : ['errors' => $result['errors'], 'old' => $result['old']]);
+    }
+
     public function update(): void
     {
         $this->exigirAutenticacao();
