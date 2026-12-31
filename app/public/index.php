@@ -8,6 +8,7 @@ use App\Controllers\AuthController;
 use App\Controllers\CategoriaController;
 use App\Controllers\ContaController;
 use App\Controllers\HomeController;
+use App\Controllers\ImportacaoExtratoController;
 use App\Controllers\ProfileController;
 use App\Core\Router;
 
@@ -52,6 +53,11 @@ $router->get('/contas', [ContaController::class, 'index']);
 $router->post('/contas', [ContaController::class, 'store']);
 $router->post('/contas/editar', [ContaController::class, 'update']);
 $router->post('/contas/mover', [ContaController::class, 'move']);
+
+// Importar extrato (fragmento AJAX no #area-operacao da home;
+// acesso direto devolve a página completa)
+$router->get('/importar-extrato', [ImportacaoExtratoController::class, 'index']);
+$router->post('/importar-extrato', [ImportacaoExtratoController::class, 'importar']);
 
 // Meus dados (senha, e-mail de registro, vínculo Google)
 $router->get('/meus-dados', [ProfileController::class, 'show']);
