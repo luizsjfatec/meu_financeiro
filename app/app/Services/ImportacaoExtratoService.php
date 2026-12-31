@@ -28,7 +28,7 @@ use Throwable;
 final class ImportacaoExtratoService
 {
     public const TAMANHO_MAXIMO_BYTES = 10 * 1024 * 1024; // 10 MB
-    private const EXTENSOES = ['csv', 'txt', 'ofx', 'xls', 'xlsx', 'pdf'];
+    private const EXTENSOES = ['csv', 'txt', 'ofx', 'xlsx', 'pdf'];
 
     private ContaRepository $contas;
     private LancamentoRepository $lancamentos;
@@ -104,11 +104,19 @@ final class ImportacaoExtratoService
 
             $inseridos = 0;
             $duplicados = 0;
+            $ocorrencias = [];
             foreach ($decodificado['lancamentos'] as $movimento) {
-                $chave = $movimento['fitid'] !== null && $movimento['fitid'] !== ''
+                $baseChave = $movimento['fitid'] !== null && $movimento['fitid'] !== ''
                     ? 'fitid:' . $movimento['fitid']
                     : 'mov:' . $movimento['data'] . ':' . $movimento['valor_centavos'] . ':'
                         . mb_strtolower(preg_replace('/\s+/', ' ', trim($movimento['descricao'])) ?? '');
+                // Movimentos idênticos no mesmo arquivo (ex.: dois juros
+                // de 0,04 no mesmo dia) são lançamentos distintos: a
+                // ocorrência dentro do lote distingue a chave, e a
+                // reimportação do mesmo arquivo gera as mesmas chaves.
+                $ocorrencia = ($ocorrencias[$baseChave] ?? 0) + 1;
+                $ocorrencias[$baseChave] = $ocorrencia;
+                $chave = $ocorrencia > 1 ? $baseChave . '#' . $ocorrencia : $baseChave;
                 if ($this->lancamentos->inserir(
                     $usuarioId,
                     $contaId,
@@ -126,13 +134,16 @@ final class ImportacaoExtratoService
                 }
             }
 
-            // Captura de base só do extrato mais antigo: não sobrescreve
-            // uma data de início/saldo anterior já definidos por um extrato
-            // anterior ou por edição manual.
+            // Captura de base do extrato mais antigo: vale quando a conta
+            // ainda não tem base ou quando este extrato é anterior à base
+            // atual (importação fora de ordem). Extrato posterior não
+            // sobrescreve a base já definida.
             $contaAtual = $this->contas->findByIdForUser($contaId, $usuarioId);
             if (
                 $contaAtual !== null
-                && $contaAtual['data_inicio'] === null
+                && ($contaAtual['data_inicio'] === null
+                    || ($decodificado['data_inicial'] !== null
+                        && strcmp($decodificado['data_inicial'], (string) $contaAtual['data_inicio']) < 0))
                 && $decodificado['data_inicial'] !== null
                 && $decodificado['saldo_inicial_centavos'] !== null
             ) {
@@ -270,7 +281,7 @@ final class ImportacaoExtratoService
         }
         $extensao = strtolower(pathinfo((string) ($arquivo['name'] ?? ''), PATHINFO_EXTENSION));
         if (!in_array($extensao, self::EXTENSOES, true)) {
-            return ['arquivo' => 'Formato não aceito. Use CSV, TXT, XLS, XLSX, OFX ou PDF.'];
+            return ['arquivo' => 'Formato não aceito. Use CSV, TXT, XLSX, OFX ou PDF.'];
         }
         $tmp = (string) ($arquivo['tmp_name'] ?? '');
         // Sob o CLI (testes), is_uploaded_file() é sempre falso; aceita arquivo

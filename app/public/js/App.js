@@ -567,7 +567,7 @@ const App = {
             instrucao.className = 'muted';
             instrucao.textContent = 'Importar extrato: comece pela data mais antiga que deseja controlar (sugerido: máximo de 1 ano). Você pode importar vários extratos, em qualquer ordem — os movimentos são lançados no fluxo de caixa e duplicados são ignorados.';
             form.append(instrucao);
-            addField('arquivo', 'Extrato (CSV, TXT, XLS, XLSX, OFX ou PDF)', 'file', '', { accept: '.csv,.txt,.xls,.xlsx,.ofx,.pdf' });
+            addField('arquivo', 'Extrato (CSV, TXT, XLSX, OFX ou PDF)', 'file', '', { accept: '.csv,.txt,.xlsx,.ofx,.pdf' });
         }
 
         const actions = document.createElement('div');

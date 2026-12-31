@@ -85,9 +85,9 @@ $formatarData = static fn (?string $data): string => $data !== null ? date('d/m/
                         em qualquer ordem — os movimentos são lançados no fluxo de caixa
                         e duplicados são ignorados.</p>
                     <div class="field">
-                        <label for="arquivo">Extrato (CSV, TXT, XLS, XLSX, OFX ou PDF)</label>
+                        <label for="arquivo">Extrato (CSV, TXT, XLSX, OFX ou PDF)</label>
                         <input type="file" id="arquivo" name="arquivo"
-                               accept=".csv,.txt,.xls,.xlsx,.ofx,.pdf">
+                               accept=".csv,.txt,.xlsx,.ofx,.pdf">
                         <?php if (!empty($errors['arquivo'])): ?>
                             <p class="field-error" id="arquivoError"><?php echo e($errors['arquivo']); ?></p>
                         <?php endif; ?>

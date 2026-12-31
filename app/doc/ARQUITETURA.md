@@ -332,11 +332,13 @@ Decisões já assumidas (confirmar no planejamento):
 - **Parsers sem dependências novas** (`App\Services\ExtratoParser`):
   CSV/TXT (grade com cabeçalho data/descrição/valor/saldo ou
   crédito/débito, ou linhas livres), OFX (STMTTRN + FITID),
-  XLSX (ZipArchive + XML), XLS só em tabela HTML (binário BIFF recusado
-  com orientação), PDF só com texto extraível (Tj/TJ em streams
-  FlateDecode — escaneado recusado). Saldo inicial/final derivados
-  quando um deles é conhecido (coluna saldo ou LEDGERBAL).
-- **Dedup:** chave = FITID (OFX) ou data+valor+descrição normalizada;
+  XLSX (ZipArchive + XML), PDF só com texto extraível (Tj/TJ em streams
+  FlateDecode — escaneado recusado). XLS (binário BIFF, o formato
+  exportado pelo netbanking) está fora da lista de permitidos — exportar
+  como CSV/XLSX. Saldo inicial/final derivados quando um deles é
+  conhecido (coluna saldo ou LEDGERBAL).
+- **Dedup:** chave = FITID (OFX) ou data+valor+descrição normalizada,
+  com índice de ocorrência para movimentos idênticos no mesmo arquivo;
   reimportar o mesmo extrato não duplica lançamentos. O upload é
   registrado em `importacoes_extrato` mesmo quando tudo é duplicado.
 - **Gap → ajuste:** âncoras = saldo anterior manual + importações com

@@ -158,8 +158,8 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
 - [x] O saldo pode ser **atualizado periodicamente a partir de um extrato
       padrão baixado do netbanking** (importação do arquivo), sem conexão
       direta com o netbanking do banco, pelo menos inicialmente.
-      **Feito em 30/12/2026:** CSV, TXT, OFX, XLS (tabela HTML), XLSX e
-      PDF com texto extraível; controle da importação em
+      **Feito em 30/12/2026:** CSV, TXT, OFX, XLSX e PDF com texto
+      extraível; controle da importação em
       `importacoes_extrato` (conteúdo bruto + JSON decodificado);
       duplicidade evitada por chave única (FITID ou data+valor+descrição);
       gap entre saldos gera lançamento de ajuste (categoria
@@ -284,9 +284,11 @@ relatórios avançados.
   app no Google Cloud; reavaliar vínculo/bloqueio antes de produção.
 - E-mail: Resend (API) implementado e domínio configurado; em dev a API
   envia e-mail real — testes só com o próprio endereço.
-- Contas: formatos aceitos (CSV/TXT/OFX/XLS/XLSX/PDF-texto) e saldo
-  calculado decididos em 30/12/2026; XLS binário (BIFF) e PDF escaneado
-  ficam de fora — reavaliar se um banco específico exigir.
+- Contas: formatos aceitos (CSV/TXT/OFX/XLSX/PDF-texto) e saldo
+  calculado decididos em 30/12/2026; XLS binário (BIFF, o formato
+  exportado pelo netbanking) retirado da lista em 31/12/2026 após
+  teste com extrato real — exportar como CSV/XLSX. PDF escaneado
+  também fica de fora.
 - Recorrentes: *x* meses padrão, detecção manual ou automática e critérios.
 - Cartões: valor total ou por parcela, arredondamento, fechamento/vencimento
   como dia do mês (limites de 30/31 dias) e contagem dupla compra × fatura.

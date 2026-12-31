@@ -86,4 +86,74 @@ final class ExtratoParserTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         ExtratoParser::parse("%PDF-1.4\n1 0 obj <<>> endobj\n", 'extrato.pdf');
     }
+
+    public function testCsvComAnoDeDoisDigitosSaldoAnteriorContinuacaoETotal(): void
+    {
+        $csv = "Data;Histórico;Docto.;Crédito (R$);Débito (R$);Saldo (R$)\n"
+            . "31/12/25;SALDO ANTERIOR;;;;\"1.000,00\";\n"
+            . "05/01/26;Pix Recebido;0655218;\"2.900,00\";;\"3.900,00\";\n"
+            . ";Rem: Fulano de Tal 04/01;;\n"
+            . "06/01/26;Pix Enviado;1734115;;\"-3.500,00\";\"400,00\";\n"
+            . ";Total;;\"2.900,00\";\"-3.500,00\";\"400,00\"\n";
+
+        $resultado = ExtratoParser::parse($csv, 'extrato.csv');
+
+        $this->assertSame('csv', $resultado['formato']);
+        $this->assertSame('2026-01-05', $resultado['data_inicial']);
+        $this->assertSame('2026-01-06', $resultado['data_final']);
+        $this->assertSame(100000, $resultado['saldo_inicial_centavos']);
+        $this->assertSame(40000, $resultado['saldo_final_centavos']);
+        $this->assertCount(2, $resultado['lancamentos']);
+        $this->assertSame(290000, $resultado['lancamentos'][0]['valor_centavos']);
+        $this->assertSame('Pix Recebido - Rem: Fulano de Tal 04/01', $resultado['lancamentos'][0]['descricao']);
+        $this->assertSame(-350000, $resultado['lancamentos'][1]['valor_centavos']);
+        $this->assertSame('Pix Enviado', $resultado['lancamentos'][1]['descricao']);
+    }
+
+    public function testTxtColunasFixasComAnoDeDoisDigitos(): void
+    {
+        $linha = static fn (string $data, string $historico, string $docto, string $credito, string $debito, string $saldo): string =>
+            str_pad($data, 24) . str_pad($historico, 30) . str_pad($docto, 20)
+            . str_pad($credito, 20, ' ', STR_PAD_LEFT) . str_pad($debito, 20, ' ', STR_PAD_LEFT)
+            . str_pad($saldo, 15, ' ', STR_PAD_LEFT);
+        $txt = "Bradesco Internet Banking\n"
+            . "Data                    Histórico                Docto.                  Crédito (R$)             Débito (R$)             Saldo (R$)\n"
+            . $linha('31/12/25', 'SALDO ANTERIOR', '', '', '', '1.000,00') . "\n"
+            . $linha('05/01/26', 'Pix Recebido', '0655218', '2.900,00', '', '3.900,00') . "\n"
+            . "                          Rem: Fulano de Tal 04/01\n"
+            . $linha('06/01/26', 'Pix Enviado', '1734115', '', '-3.500,00', '400,00') . "\n"
+            . $linha('', 'Total', '', '2.900,00', '-3.500,00', '400,00') . "\n";
+
+        $resultado = ExtratoParser::parse($txt, 'extrato.txt');
+
+        $this->assertSame('txt', $resultado['formato']);
+        $this->assertSame('2026-01-05', $resultado['data_inicial']);
+        $this->assertSame(100000, $resultado['saldo_inicial_centavos']);
+        $this->assertSame(40000, $resultado['saldo_final_centavos']);
+        $this->assertCount(2, $resultado['lancamentos']);
+        $this->assertSame(290000, $resultado['lancamentos'][0]['valor_centavos']);
+        $this->assertSame('Pix Recebido - Rem: Fulano de Tal 04/01', $resultado['lancamentos'][0]['descricao']);
+        $this->assertSame(-350000, $resultado['lancamentos'][1]['valor_centavos']);
+    }
+
+    public function testOfxComDataHoraFusoEMemoSemNome(): void
+    {
+        $ofx = "OFXHEADER:100\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS>"
+            . "<LEDGERBAL><BALAMT>400.00</BALAMT></LEDGERBAL>"
+            . "<BANKTRANLIST>"
+            . "<STMTTRN><DTPOSTED>20260106<MEMO>Pix Enviado<FITID>xyz-1</STMTTRN>"
+            . "<STMTTRN><DTPOSTED>20260107000000[-03:EST]<TRNAMT>-400.00<MEMO>Pix Enviado<FITID>xyz-2</STMTTRN>"
+            . "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>";
+
+        $resultado = ExtratoParser::parse($ofx, 'extrato.ofx');
+
+        // Primeiro STMTTRN sem TRNAMT é ignorado.
+        $this->assertCount(1, $resultado['lancamentos']);
+        $this->assertSame('2026-01-07', $resultado['data_inicial']);
+        $this->assertSame('Pix Enviado', $resultado['lancamentos'][0]['descricao']);
+        $this->assertSame(-40000, $resultado['lancamentos'][0]['valor_centavos']);
+        $this->assertSame('xyz-2', $resultado['lancamentos'][0]['fitid']);
+        $this->assertSame(40000, $resultado['saldo_final_centavos']);
+        $this->assertSame(80000, $resultado['saldo_inicial_centavos']);
+    }
 }

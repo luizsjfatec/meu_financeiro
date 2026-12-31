@@ -33,7 +33,7 @@ final class ImportacaoExtratoServiceTest extends TestCaseBase
         return (int) $this->contas->listar($userId)[0]['id'];
     }
 
-    /** @return array<string,mixed> entrada de $_FILES apontando para um CSV temporário */
+    /** @return array<string,mixed> entrada de $_FILES apontando para um arquivo temporário */
     private function uploadCsv(string $conteudo, string $nome = 'extrato.csv'): array
     {
         $tmp = tempnam(sys_get_temp_dir(), 'extrato_');
@@ -45,6 +45,12 @@ final class ImportacaoExtratoServiceTest extends TestCaseBase
             'error' => UPLOAD_ERR_OK,
             'type' => 'text/csv',
         ];
+    }
+
+    /** @return array<string,mixed> entrada de $_FILES para TXT/OFX temporários */
+    private function uploadArquivo(string $conteudo, string $nome): array
+    {
+        return $this->uploadCsv($conteudo, $nome);
     }
 
     private function ajustesDe(int $userId, int $contaId): array
@@ -121,6 +127,42 @@ final class ImportacaoExtratoServiceTest extends TestCaseBase
         $this->importacao->importar($userId, $contaId, $this->uploadCsv($csv));
 
         $this->assertSame(1, $this->totalLancamentos($userId, $contaId));
+    }
+
+    public function testImportacaoForaDeOrdemComTxtCsvEOfx(): void
+    {
+        $userId = $this->criarUsuario('ordem@teste.local');
+        $contaId = $this->criarConta($userId);
+
+        // Cadeia contígua: TXT 05/01 (saldo anterior 1000,00 → final 3900,00),
+        // CSV 06/01 (inicial 3900,00 → final 400,00),
+        // OFX 07/01 (inicial 400,00 → final 0,00). Importados fora de ordem:
+        // OFX (mais recente) primeiro, depois TXT (mais antigo), depois CSV.
+        $ofx = "OFXHEADER:100\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS>"
+            . "<LEDGERBAL><BALAMT>0.00</BALAMT></LEDGERBAL>"
+            . "<BANKTRANLIST>"
+            . "<STMTTRN><DTPOSTED>20260107000000[-03:EST]<TRNAMT>-400.00<MEMO>Pix Enviado<FITID>ordem-1</STMTTRN>"
+            . "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>";
+        $this->assertTrue($this->importacao->importar($userId, $contaId, $this->uploadArquivo($ofx, 'extrato.ofx'))['success']);
+
+        $linhaTxt = static fn (string $data, string $historico, string $docto, string $credito, string $debito, string $saldo): string =>
+            str_pad($data, 24) . str_pad($historico, 30) . str_pad($docto, 20)
+            . str_pad($credito, 20, ' ', STR_PAD_LEFT) . str_pad($debito, 20, ' ', STR_PAD_LEFT)
+            . str_pad($saldo, 15, ' ', STR_PAD_LEFT);
+        $txt = "Data                    Histórico                Docto.                  Crédito (R$)             Débito (R$)             Saldo (R$)\n"
+            . $linhaTxt('31/12/25', 'SALDO ANTERIOR', '', '', '', '1.000,00') . "\n"
+            . $linhaTxt('05/01/26', 'Pix Recebido', '0655218', '2.900,00', '', '3.900,00') . "\n";
+        $this->assertTrue($this->importacao->importar($userId, $contaId, $this->uploadArquivo($txt, 'extrato.txt'))['success']);
+
+        $csv = "Data;Histórico;Docto.;Crédito (R$);Débito (R$);Saldo (R$)\n"
+            . "06/01/26;Pix Enviado;1734115;;\"-3.500,00\";\"400,00\";\n";
+        $this->assertTrue($this->importacao->importar($userId, $contaId, $this->uploadCsv($csv))['success']);
+
+        $this->assertSame(3, $this->totalLancamentos($userId, $contaId));
+        $this->assertSame([], $this->ajustesDe($userId, $contaId));
+        $conta = $this->contas->buscar($userId, $contaId);
+        $this->assertSame('2026-01-05', $conta['data_inicio']);
+        $this->assertSame(100000, (int) $conta['saldo_anterior_centavos']);
     }
 
     public function testArquivoSemMovimentosRetornaErro(): void

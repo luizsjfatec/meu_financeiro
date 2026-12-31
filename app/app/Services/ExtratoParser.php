@@ -19,9 +19,10 @@ use ZipArchive;
  * movimentos; sem saldo em nenhuma forma, os dois ficam null).
  *
  * Limitações assumidas (documentadas em ARQUITETURA.md):
- * - XLS binário legado (BIFF) não é suportado: XLS exportado como
- *   tabela HTML e XLSX (zip+XML) são. Erro específico orienta a
- *   exportar como CSV/XLSX.
+ * - XLS está fora da lista de permitidos: o binário legado (BIFF) não é
+ *   suportado e o upload de .xls é recusado antes do parse; exportar
+ *   como CSV/XLSX. (parseXls permanece só para tabela HTML em chamadas
+ *   diretas ao parser.)
  * - PDF só com texto extraível (Tj/TJ em streams FlateDecode);
  *   PDF escaneado (imagem) não tem OCR aqui e é recusado.
  */
@@ -80,12 +81,14 @@ final class ExtratoParser
     {
         $texto = self::normalizarCodificacao($conteudo);
         $linhas = preg_split('/\R/', $texto) ?: [];
-        $grade = [];
-        foreach ($linhas as $linha) {
-            if (trim($linha) === '') {
-                continue;
+        $grade = $formato === 'txt' ? (self::gradeFixaPorPosicao($linhas) ?? []) : [];
+        if ($grade === []) {
+            foreach ($linhas as $linha) {
+                if (trim($linha) === '') {
+                    continue;
+                }
+                $grade[] = self::dividirLinha($linha);
             }
-            $grade[] = self::dividirLinha($linha);
         }
         $resultado = self::parseGrade($grade);
         $resultado['formato'] = $formato;
@@ -124,6 +127,72 @@ final class ExtratoParser
         return array_map(static fn ($c) => trim((string) $c), $campos);
     }
 
+    /**
+     * TXT de colunas fixas (ex.: Bradesco): cabeçulo sem delimitador,
+     * valores numéricos right-aligned. Reconstrói a grade por regex:
+     * data, descrição, docto. de 7 dígitos e tokens monetários (o último
+     * é o saldo; o anterior, crédito/débito conforme o sinal impresso).
+     * Linhas sem data viram continuação do lançamento anterior.
+     *
+     * @param list<string> $linhas
+     * @return list<list<string>>|null
+     */
+    private static function gradeFixaPorPosicao(array $linhas): ?array
+    {
+        $indiceCabecalho = null;
+        foreach ($linhas as $i => $linha) {
+            if (preg_match('/^\s*Data\b.*(Hist[óo]rico|Descricao|Descri[çc][aã]o).*Saldo/ui', $linha)) {
+                $indiceCabecalho = $i;
+                break;
+            }
+        }
+        if ($indiceCabecalho === null) {
+            return null;
+        }
+        $grade = [['Data', 'Histórico', 'Docto.', 'Crédito (R$)', 'Débito (R$)', 'Saldo (R$)']];
+        for ($i = $indiceCabecalho + 1; $i < count($linhas); $i++) {
+            $linha = trim($linhas[$i]);
+            if ($linha === '') {
+                continue;
+            }
+            if (str_starts_with($linha, 'Total') && preg_match('/-?\d[\d\.]*,\d{2}/', $linha)) {
+                break; // rodapé de totais: fim da grade
+            }
+            if (preg_match('/^(\d{2}\/\d{2}\/\d{2})\s+(.*)$/', $linha, $m)) {
+                $restante = $m[2];
+                $docto = '';
+                if (preg_match('/^(.*?)\s+(\d{7})\s*(.*)$/', $restante, $d)) {
+                    $descricao = trim($d[1]);
+                    $docto = $d[2];
+                    $restante = $d[3];
+                } else {
+                    $descricao = trim($restante);
+                }
+                // Saldo começa na coluna ~122 (valor right-aligned);
+                // token a partir de 115 é saldo, antes é crédito/débito.
+                preg_match_all('/-?\d[\d\.]*,\d{2}/', $linhas[$i], $tokens, PREG_OFFSET_CAPTURE);
+                $credito = $debito = $saldo = '';
+                foreach ($tokens[0] ?? [] as $tok) {
+                    if ($tok[1] >= 115) {
+                        $saldo = $tok[0];
+                    } elseif (str_starts_with($tok[0], '-')) {
+                        $debito = $tok[0];
+                    } else {
+                        $credito = $tok[0];
+                    }
+                }
+                // SALDO ANTERIOR: sem docto nem valor, só saldo.
+                if ($descricao === 'SALDO ANTERIOR') {
+                    $credito = $debito = '';
+                }
+                $grade[] = [$m[1], $descricao, $docto, $credito, $debito, $saldo];
+            } else {
+                $grade[] = ['', $linha, '', '', '', ''];
+            }
+        }
+        return $grade;
+    }
+
     private static function normalizarCodificacao(string $conteudo): string
     {
         if (mb_check_encoding($conteudo, 'UTF-8')) {
@@ -153,16 +222,38 @@ final class ExtratoParser
         }
 
         $inicio = $indiceCabecalho ?? 0;
+        $saldoAnteriorLinha = null;
         for ($i = $inicio; $i < count($grade); $i++) {
             $linha = $grade[$i];
             if ($indiceCabecalho !== null && $i === $indiceCabecalho) {
                 continue;
+            }
+            if ($colunas !== [] && ($colunas['descricao'] ?? null) !== null && ($colunas['saldo'] ?? null) !== null) {
+                $descBruta = self::normalizarTexto(trim((string) ($linha[$colunas['descricao']] ?? '')));
+                if (str_contains($descBruta, 'saldo anterior') || str_contains($descBruta, 'saldo inicial')) {
+                    $saldo = self::parseValorCelula($linha[$colunas['saldo']] ?? null);
+                    if ($saldo !== null) {
+                        $saldoAnteriorLinha = $saldo;
+                    }
+                    continue;
+                }
             }
             $movimento = $colunas !== []
                 ? self::linhaComColunas($linha, $colunas)
                 : self::linhaLivre($linha);
             if ($movimento !== null) {
                 $lancamentos[] = $movimento;
+                continue;
+            }
+            // Linha de continuação (sem data/valor): detalhe do lançamento
+            // anterior, ex.: ";Cpfl ...;;" no CSV ou linha indentada no TXT.
+            if ($colunas !== [] && ($colunas['descricao'] ?? null) !== null && $lancamentos !== []) {
+                $continuidade = trim((string) ($linha[$colunas['descricao']] ?? ''));
+                $semData = trim((string) ($linha[$colunas['data']] ?? '')) === '';
+                if ($continuidade !== '' && $semData && !preg_match('/^Total$/i', $continuidade)) {
+                    $ultimo = count($lancamentos) - 1;
+                    $lancamentos[$ultimo]['descricao'] .= ' - ' . $continuidade;
+                }
             }
         }
 
@@ -173,7 +264,7 @@ final class ExtratoParser
             );
         }
 
-        $saldoInicial = null;
+        $saldoInicial = $saldoAnteriorLinha;
         $saldoFinal = null;
         if ($colunas !== [] && ($colunas['saldo'] ?? null) !== null) {
             $comSaldo = array_values(array_filter(
@@ -181,8 +272,10 @@ final class ExtratoParser
                 static fn ($m) => $m['saldo_centavos'] !== null
             ));
             if ($comSaldo !== []) {
-                $primeiro = $comSaldo[0];
-                $saldoInicial = $primeiro['saldo_centavos'] - $primeiro['valor_centavos'];
+                if ($saldoInicial === null) {
+                    $primeiro = $comSaldo[0];
+                    $saldoInicial = $primeiro['saldo_centavos'] - $primeiro['valor_centavos'];
+                }
                 $saldoFinal = $comSaldo[count($comSaldo) - 1]['saldo_centavos'];
             }
         }
@@ -298,19 +391,29 @@ final class ExtratoParser
         return Moeda::parse(trim((string) $celula));
     }
 
-    /** Datas: dd/mm/aaaa, dd-mm-aaaa, aaaa-mm-dd, aaaaMMdd. */
+    /**
+     * Datas: dd/mm/aaaa ou dd/mm/aa (00-69 => 2000s, 70-99 => 1900s),
+     * dd-mm-aaaa, aaaa-mm-dd e aaaaMMdd (com sufixo de hora/fuso, como no
+     * OFX: 20260701000000[-03:EST]). Data inválida retorna null.
+     */
     public static function parseData(string $bruto): ?string
     {
         $s = trim($bruto);
-        if (preg_match('/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/', $s, $m)) {
-            $d = new DateTimeImmutable(sprintf('%04d-%02d-%02d', (int) $m[3], (int) $m[2], (int) $m[1]));
-            return $d->format('Y-m-d');
+        if (preg_match('/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/', $s, $m)) {
+            $ano = (int) $m[3];
+            if (strlen($m[3]) === 2) {
+                $ano += $ano <= 69 ? 2000 : 1900;
+            }
+            return checkdate((int) $m[2], (int) $m[1], $ano)
+                ? sprintf('%04d-%02d-%02d', $ano, (int) $m[2], (int) $m[1]) : null;
         }
         if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})/', $s, $m)) {
-            return (new DateTimeImmutable(sprintf('%04d-%02d-%02d', (int) $m[1], (int) $m[2], (int) $m[3])))->format('Y-m-d');
+            return checkdate((int) $m[2], (int) $m[3], (int) $m[1])
+                ? sprintf('%04d-%02d-%02d', (int) $m[1], (int) $m[2], (int) $m[3]) : null;
         }
-        if (preg_match('/^(\d{4})(\d{2})(\d{2})$/', $s, $m)) {
-            return (new DateTimeImmutable(sprintf('%04d-%02d-%02d', (int) $m[1], (int) $m[2], (int) $m[3])))->format('Y-m-d');
+        if (preg_match('/^(\d{4})(\d{2})(\d{2})/', $s, $m)) {
+            return checkdate((int) $m[2], (int) $m[3], (int) $m[1])
+                ? sprintf('%04d-%02d-%02d', (int) $m[1], (int) $m[2], (int) $m[3]) : null;
         }
         return null;
     }
@@ -542,34 +645,82 @@ final class ExtratoParser
 
     private static function parsePdf(string $conteudo): array
     {
-        $texto = self::extrairTextoPdf($conteudo);
-        if (trim($texto) === '') {
+        $linhas = self::linhasPdfPorPosicao($conteudo);
+        if ($linhas === []) {
             throw new InvalidArgumentException(
                 'Este PDF não tem texto extraível (provavelmente é um documento escaneado). '
                 . 'Exporte o extrato em CSV, OFX, XLSX ou TXT.'
             );
         }
+        // Linhas datadas são movimentos; linhas só com texto na coluna de
+        // histórico (x < 150, sem valor) são continuação da data mais
+        // próxima (dentro de 12pt), acima ou abaixo.
+        $datadas = [];
+        $orfao = [];
+        foreach ($linhas as $linha) {
+            $primeiro = $linha['itens'][0] ?? null;
+            if ($primeiro !== null && preg_match('/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/', $primeiro['texto'])) {
+                $datadas[] = $linha;
+            } elseif (count($linha['itens']) > 0 && max(array_column($linha['itens'], 'x')) < 150
+                && !preg_match('/^\d+$/', $linha['itens'][0]['texto'])) {
+                $orfao[] = $linha;
+            }
+        }
         $lancamentos = [];
-        // Cada movimento: data seguida de descrição e valor no mesmo trecho.
-        if (preg_match_all(
-            '/(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\s+([^-\d\(R$\n]{2,}?)\s+(-?\(?R?\$?\s*-?\d[\d\.,]*\)?)/',
-            $texto,
-            $achados,
-            PREG_SET_ORDER
-        )) {
-            foreach ($achados as $a) {
-                $data = self::parseData($a[1]);
-                $valor = Moeda::parse($a[3]);
-                if ($data !== null && $valor !== null && $valor !== 0) {
-                    $lancamentos[] = [
-                        'data' => $data,
-                        'descricao' => trim($a[2]),
-                        'valor_centavos' => $valor,
-                        'fitid' => null,
-                        'saldo_centavos' => null,
-                    ];
+        $saldoInicial = null;
+        foreach ($datadas as $idx => $linha) {
+            $data = self::parseData($linha['itens'][0]['texto']);
+            if ($data === null) {
+                continue;
+            }
+            $descricaoPartes = [];
+            foreach ($linha['itens'] as $item) {
+                if ($item['x'] < 150 && $item['texto'] !== $linha['itens'][0]['texto']) {
+                    $descricaoPartes[] = $item['texto'];
                 }
             }
+            foreach ($orfao as $o) {
+                if (($o['pagina'] ?? -1) === ($linha['pagina'] ?? -2) && abs($o['y'] - $linha['y']) <= 12) {
+                    foreach ($o['itens'] as $item) {
+                        $descricaoPartes[] = $item['texto'];
+                    }
+                }
+            }
+            $credito = $debito = $saldo = null;
+            foreach ($linha['itens'] as $item) {
+                if ($item['x'] < 300) {
+                    continue;
+                }
+                $valor = Moeda::parse($item['texto']);
+                if ($valor === null) {
+                    continue;
+                }
+                if ($item['x'] < 400) {
+                    $credito = $valor;
+                } elseif ($item['x'] < 500) {
+                    $debito = $valor;
+                } else {
+                    $saldo = $valor;
+                }
+            }
+            $descricao = trim(implode(' ', $descricaoPartes));
+            if (self::normalizarTexto($descricao) === 'saldo anterior' || self::normalizarTexto($descricao) === 'saldo inicial') {
+                if ($saldo !== null) {
+                    $saldoInicial = $saldo;
+                }
+                continue;
+            }
+            $valor = $debito !== null && $debito !== 0 ? -abs($debito) : ($credito !== null ? abs($credito) : null);
+            if ($valor === null || $valor === 0) {
+                continue;
+            }
+            $lancamentos[] = [
+                'data' => $data,
+                'descricao' => $descricao !== '' ? $descricao : 'Lançamento importado',
+                'valor_centavos' => $valor,
+                'fitid' => null,
+                'saldo_centavos' => $saldo,
+            ];
         }
         if ($lancamentos === []) {
             throw new InvalidArgumentException(
@@ -577,38 +728,77 @@ final class ExtratoParser
                 . 'Exporte o extrato em CSV, OFX, XLSX ou TXT.'
             );
         }
-        $saldos = self::buscarSaldosNoTexto($texto);
+        $saldoFinal = null;
+        $comSaldo = array_values(array_filter($lancamentos, static fn ($m) => $m['saldo_centavos'] !== null));
+        if ($comSaldo !== []) {
+            if ($saldoInicial === null) {
+                $saldoInicial = $comSaldo[0]['saldo_centavos'] - $comSaldo[0]['valor_centavos'];
+            }
+            $saldoFinal = $comSaldo[count($comSaldo) - 1]['saldo_centavos'];
+        }
         return self::finalizar([
             'formato' => 'pdf',
             'data_inicial' => $lancamentos[0]['data'],
             'data_final' => $lancamentos[count($lancamentos) - 1]['data'],
-            'saldo_inicial_centavos' => $saldos['inicial'],
-            'saldo_final_centavos' => $saldos['final'],
+            'saldo_inicial_centavos' => $saldoInicial,
+            'saldo_final_centavos' => $saldoFinal,
             'lancamentos' => $lancamentos,
         ]);
     }
 
-    /** Extrai strings de texto (Tj/TJ) de streams descompactados. Sem OCR. */
-    private static function extrairTextoPdf(string $conteudo): string
+    /**
+     * Agrupa strings de texto (Tj/TJ) por posição (Tm) em linhas visuais:
+     * por stream (página), ordenadas por y decrescente e x crescente,
+     * agrupando y dentro de 3pt.
+     *
+     * @return list<array{y:float, itens:list<array{x:float, texto:string}>}>
+     */
+    private static function linhasPdfPorPosicao(string $conteudo): array
     {
-        $trechos = [];
-        if (preg_match_all('/stream\r?\n(.*?)endstream/s', $conteudo, $streams)) {
-            foreach ($streams[1] as $bruto) {
-                $descompactado = @gzuncompress($bruto) ?: @gzinflate($bruto);
-                if ($descompactado === false) {
-                    continue;
-                }
-                if (preg_match_all('/\((?:[^()\\\\]|\\\\.)*\)\s*Tj|\[(?:[^\[\]\\\\]|\\\\.)*\]\s*TJ/s', $descompactado, $ops)) {
-                    foreach ($ops[0] as $op) {
-                        preg_match_all('/\((?:[^()\\\\]|\\\\.)*\)/', $op, $strings);
-                        foreach ($strings[0] as $s) {
-                            $trechos[] = self::desescaparPdf(substr($s, 1, -1));
-                        }
+        $todas = [];
+        $paginaIdx = 0;
+        if (!preg_match_all('/stream\r?\n(.*?)endstream/s', $conteudo, $streams)) {
+            return [];
+        }
+        foreach ($streams[1] as $bruto) {
+            $descompactado = @gzuncompress($bruto) ?: @gzinflate($bruto);
+            if ($descompactado === false) {
+                continue;
+            }
+            $itens = [];
+            $x = $y = null;
+            if (preg_match_all('/1 0 0 1 ([\d.]+) ([\d.]+) Tm|(\((?:[^()\\\\]|\\\\.)*\))Tj/', $descompactado, $achados, PREG_SET_ORDER)) {
+                foreach ($achados as $a) {
+                    if (isset($a[1]) && $a[1] !== '') {
+                        $x = (float) $a[1];
+                        $y = (float) $a[2];
+                    } elseif (isset($a[3]) && $x !== null && $y !== null) {
+                        $itens[] = ['y' => $y, 'x' => $x, 'texto' => self::desescaparPdf(substr($a[3], 1, -1))];
                     }
                 }
             }
+            if ($itens === []) {
+                continue;
+            }
+            usort($itens, static fn ($p, $q) => $q['y'] <=> $p['y'] ?: $p['x'] <=> $q['x']);
+            $pagina = [];
+            foreach ($itens as $item) {
+                $ultima = end($pagina);
+                if ($ultima !== false && abs($ultima['y'] - $item['y']) <= 3) {
+                    $pagina[count($pagina) - 1]['itens'][] = ['x' => $item['x'], 'texto' => $item['texto']];
+                } else {
+                    $pagina[] = ['y' => $item['y'], 'itens' => [['x' => $item['x'], 'texto' => $item['texto']]]];
+                }
+            }
+            foreach ($pagina as &$linha) {
+                usort($linha['itens'], static fn ($p, $q) => $p['x'] <=> $q['x']);
+                $linha['pagina'] = $paginaIdx;
+            }
+            $paginaIdx++;
+            unset($linha);
+            $todas = array_merge($todas, $pagina);
         }
-        return implode("\n", $trechos);
+        return $todas;
     }
 
     private static function desescaparPdf(string $s): string
