@@ -3,6 +3,7 @@ $menuMobile = [
     ['label' => 'Home', 'href' => '/home'],
     'sep',
     ['label' => 'Novo Lançamento', 'fake' => true],
+    ['label' => 'Importar Extrato', 'area' => '/importar-extrato'],
     ['label' => 'Lançamentos/Histórico', 'fake' => true],
     'sep',
     ['label' => 'Saldos', 'fake' => true],
@@ -21,6 +22,7 @@ $menuDesktop = [
     ['label' => 'Home', 'href' => '/home'],
     ['label' => 'Lançamentos', 'children' => [
         ['label' => 'Novo', 'fake' => true],
+        ['label' => 'Importar Extrato', 'area' => '/importar-extrato'],
         ['label' => 'Histórico', 'fake' => true],
         ['label' => 'Recorrentes', 'fake' => true],
     ]],
