@@ -704,6 +704,7 @@ const App = {
         'categoria-renomear': (form) => App.submitAreaForm(form),
         'conta-criar': (form) => App.submitAreaForm(form),
         'conta-editar': (form) => App.submitAreaForm(form),
+        'importar-extrato': (form) => App.submitAreaForm(form),
     },
 };
 

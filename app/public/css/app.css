@@ -274,6 +274,10 @@ body.menu-open { overflow: hidden; }
     width: 100%; padding: 0.65rem 0.75rem; border: 1px solid var(--border);
     border-radius: 0.5rem; font: inherit; background: #fff;
 }
+.importar-extrato-form select {
+    width: 100%; padding: 0.65rem 0.75rem; border: 1px solid var(--border);
+    border-radius: 0.5rem; font: inherit; background: #fff;
+}
 .contas-topo { display: flex; align-items: center; gap: 1rem; flex-wrap: nowrap; }
 .contas-topo .btn { width: auto; margin-bottom: 0; flex-shrink: 0; }
 .contas-lista { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
