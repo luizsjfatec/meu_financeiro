@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\View;
 use App\Repositories\ImportacaoExtratoRepository;
 use App\Services\ContaService;
+use App\Services\ImportacaoExtratoService;
 
 /**
  * Cadastro de contas bancárias. Mesmo padrão das categorias: em AJAX
@@ -46,9 +47,23 @@ final class ContaController
             'old' => [],
             'formulario' => null,
             'importacoes' => [],
+            'statusImportacao' => null,
+            'statusPorConta' => [],
             'aviso' => null,
             'viaAjax' => $this->isAjax(),
         ], $extra);
+
+        // Status de importação (último registro + períodos faltantes)
+        // de cada conta: o painel embute o status da conta no botão de
+        // edição, e o formulário de edição montado via JS o exibe junto
+        // à função de importar extrato.
+        if ($dados['contas'] !== []) {
+            $servico = new ImportacaoExtratoService();
+            $dados['statusPorConta'] = [];
+            foreach ($dados['contas'] as $conta) {
+                $dados['statusPorConta'][(int) $conta['id']] = $servico->statusDaConta($usuarioId, (int) $conta['id']);
+            }
+        }
 
         // Histórico de importações só quando um formulário de edição
         // está aberto (o painel mostra as importações daquela conta).
@@ -56,6 +71,8 @@ final class ContaController
         if (is_array($formulario) && ($formulario['acao'] ?? '') === 'editar' && !empty($formulario['old']['id'])) {
             $dados['importacoes'] = (new ImportacaoExtratoRepository())
                 ->listarRecentesPorConta((int) $formulario['old']['id']);
+            $dados['statusImportacao'] = (new ImportacaoExtratoService())
+                ->statusDaConta($usuarioId, (int) $formulario['old']['id']);
         }
 
         if ($this->isAjax()) {

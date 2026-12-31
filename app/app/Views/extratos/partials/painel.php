@@ -2,7 +2,7 @@
 // Fragmento da tela de importar extrato (usado no #area-operacao da home
 // via AJAX e na página completa /importar-extrato).
 // Props: contas (list<array{id:int, apelido:string}>), errors, old,
-//        aviso, viaAjax (bool)
+//        aviso, viaAjax (bool), statusPorConta (map id => status de importação)
 // A listbox mostra apenas id + apelido: nenhum outro dado da conta.
 ?>
 <section class="importar-extrato-painel" aria-label="Importar extrato">
@@ -56,6 +56,19 @@
                     <p class="field-error" id="conta_idError"><?php echo e($errors['conta_id']); ?></p>
                 <?php endif; ?>
             </div>
+            <?php $status = $statusPorConta[$selecionadaId] ?? null; ?>
+            <?php if ($status !== null): ?>
+                <p class="muted">
+                    <?php if ($status['tem_importacoes']): ?>
+                        Último registro importado: <?php echo e((new \DateTimeImmutable($status['ultima_data']))->format('d/m/Y')); ?>.
+                    <?php else: ?>
+                        Nenhum extrato importado ainda nesta conta.
+                    <?php endif; ?>
+                    <?php foreach ($status['lacunas'] as $lacuna): ?>
+                        <br>Falta período <?php echo e((new \DateTimeImmutable($lacuna['inicio']))->format('d/m/Y')); ?> a <?php echo e((new \DateTimeImmutable($lacuna['fim']))->format('d/m/Y')); ?>.
+                    <?php endforeach; ?>
+                </p>
+            <?php endif; ?>
             <p class="muted">Comece pela data mais antiga que deseja controlar
                 (sugerido: máximo de 1 ano). Você pode importar vários extratos,
                 em qualquer ordem — os movimentos são lançados no fluxo de caixa

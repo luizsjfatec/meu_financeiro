@@ -49,6 +49,16 @@ final class ImportacaoExtratoController
             'viaAjax' => $this->isAjax(),
         ], $extra);
 
+        // Status de importação (último registro + períodos faltantes)
+        // de cada conta, exibido para a conta selecionada no painel.
+        if ($dados['contas'] !== []) {
+            $servico = new ImportacaoExtratoService();
+            $dados['statusPorConta'] = [];
+            foreach ($dados['contas'] as $conta) {
+                $dados['statusPorConta'][(int) $conta['id']] = $servico->statusDaConta((int) Auth::userId(), (int) $conta['id']);
+            }
+        }
+
         if ($this->isAjax()) {
             View::partial('extratos', 'painel', $dados);
             return;

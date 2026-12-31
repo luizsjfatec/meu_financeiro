@@ -6,6 +6,8 @@
         'old' => $old,
         'formulario' => $formulario,
         'importacoes' => $importacoes,
+        'statusImportacao' => $statusImportacao ?? null,
+        'statusPorConta' => $statusPorConta ?? [],
         'aviso' => $aviso,
         'viaAjax' => false,
     ]); ?>

@@ -84,6 +84,18 @@ $formatarData = static fn (?string $data): string => $data !== null ? date('d/m/
                         (sugerido: máximo de 1 ano). Você pode importar vários extratos,
                         em qualquer ordem — os movimentos são lançados no fluxo de caixa
                         e duplicados são ignorados.</p>
+                    <?php if (!empty($statusImportacao)): ?>
+                        <p class="muted">
+                            <?php if ($statusImportacao['tem_importacoes']): ?>
+                                Último registro importado: <?php echo e((new \DateTimeImmutable($statusImportacao['ultima_data']))->format('d/m/Y')); ?>.
+                            <?php else: ?>
+                                Nenhum extrato importado ainda nesta conta.
+                            <?php endif; ?>
+                            <?php foreach ($statusImportacao['lacunas'] as $lacuna): ?>
+                                <br>Falta período <?php echo e((new \DateTimeImmutable($lacuna['inicio']))->format('d/m/Y')); ?> a <?php echo e((new \DateTimeImmutable($lacuna['fim']))->format('d/m/Y')); ?>.
+                            <?php endforeach; ?>
+                        </p>
+                    <?php endif; ?>
                     <div class="field">
                         <label for="arquivo">Extrato (CSV, TXT, XLSX, OFX ou PDF)</label>
                         <input type="file" id="arquivo" name="arquivo"
@@ -150,6 +162,7 @@ $formatarData = static fn (?string $data): string => $data !== null ? date('d/m/
                                 data-descricao="<?php echo e($conta['descricao'] ?? ''); ?>"
                                 data-tipo="<?php echo e($conta['tipo']); ?>"
                                 data-data-inicio="<?php echo e($conta['data_inicio'] ?? ''); ?>"
+                                <?php if (!empty($statusPorConta[(int) $conta['id']])): ?>data-status="<?php echo htmlspecialchars(json_encode($statusPorConta[(int) $conta['id']]), ENT_QUOTES, 'UTF-8'); ?>"<?php endif; ?>
                                 aria-label="Editar <?php echo e($conta['apelido']); ?>" title="Editar">
                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                         </button>

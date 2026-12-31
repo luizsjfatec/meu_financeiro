@@ -76,6 +76,7 @@ const App = {
                     id: editarConta.dataset.id,
                     apelido: editarConta.dataset.apelido, descricao: editarConta.dataset.descricao,
                     tipo: editarConta.dataset.tipo, dataInicio: editarConta.dataset.dataInicio,
+                    status: editarConta.dataset.status,
                     insertAfter: editarConta.closest('.conta-item'),
                 });
                 return;
@@ -492,7 +493,7 @@ const App = {
     // automática no servidor; editar: também data de início, saldo
     // anterior e upload de extrato, que tem prioridade sobre os campos
     // manuais). O servidor revalida.
-    openContaForm({ action, dataForm, heading, id, apelido, descricao, tipo, dataInicio, insertBefore, insertAfter }) {
+    openContaForm({ action, dataForm, heading, id, apelido, descricao, tipo, dataInicio, status, insertBefore, insertAfter }) {
         const area = this.areaOperacao();
         if (!area) return;
         area.querySelectorAll('form[data-form^="conta-"]').forEach((form) => form.remove());
@@ -563,6 +564,27 @@ const App = {
             addField('data_inicio', 'Data de início', 'date', dataInicio || '');
             addField('saldo_anterior', 'Saldo anterior à data de início (ex.: 1.234,56)', 'text', '', { placeholder: '1.234,56' });
 
+            if (status) {
+                let dadosStatus = null;
+                try { dadosStatus = JSON.parse(status); } catch (e) { /* status inválido: não exibe */ }
+                if (dadosStatus) {
+                    const dataBR = (iso) => {
+                        const partes = String(iso).split('-');
+                        return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : String(iso);
+                    };
+                    const statusEl = document.createElement('p');
+                    statusEl.className = 'muted';
+                    statusEl.textContent = dadosStatus.tem_importacoes
+                        ? 'Último registro importado: ' + dataBR(dadosStatus.ultima_data) + '.'
+                        : 'Nenhum extrato importado ainda nesta conta.';
+                    (dadosStatus.lacunas || []).forEach((lacuna) => {
+                        statusEl.appendChild(document.createElement('br'));
+                        statusEl.appendChild(document.createTextNode(
+                            'Falta período ' + dataBR(lacuna.inicio) + ' a ' + dataBR(lacuna.fim) + '.'));
+                    });
+                    form.append(statusEl);
+                }
+            }
             const instrucao = document.createElement('p');
             instrucao.className = 'muted';
             instrucao.textContent = 'Importar extrato: comece pela data mais antiga que deseja controlar (sugerido: máximo de 1 ano). Você pode importar vários extratos, em qualquer ordem — os movimentos são lançados no fluxo de caixa e duplicados são ignorados.';

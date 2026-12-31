@@ -6,6 +6,7 @@
         'old' => $old,
         'aviso' => $aviso,
         'viaAjax' => false,
+        'statusPorConta' => $statusPorConta ?? [],
     ]); ?>
 </main>
 <script src="/js/App.js" defer></script>

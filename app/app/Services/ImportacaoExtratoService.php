@@ -46,6 +46,70 @@ final class ImportacaoExtratoService
     }
 
     /**
+     * Status de importação de uma conta: se já foi importado algum
+     * extrato, a data do último registro importado (MAX(data_final)) e
+     * os períodos faltantes entre âncoras (base manual + importações).
+     * A lacuna é o intervalo entre o fim coberto e o início da
+     * próxima âncora — dias sem movimento dentro de um período
+     * importado não geram lacuna.
+     *
+     * @param array<string,mixed>|null $conta conta (data_inicio e saldo_anterior_centavos)
+     * @param array<int,array<string,mixed>> $importacoes linhas de importacoes_extrato
+     * @return array{tem_importacoes:bool, ultima_data:?string, lacunas:list<array{inicio:string,fim:string}>}
+     */
+    public static function resumirImportacoes(?array $conta, array $importacoes): array
+    {
+        $datadas = array_values(array_filter(
+            $importacoes,
+            static fn (array $i): bool => !empty($i['data_inicial']) && !empty($i['data_final']),
+        ));
+        usort(
+            $datadas,
+            static fn (array $a, array $b): int => [$a['data_inicial'], $a['data_final']] <=> [$b['data_inicial'], $b['data_final']],
+        );
+
+        $fimCoberto = null;
+        if ($conta !== null && !empty($conta['data_inicio']) && isset($conta['saldo_anterior_centavos'])) {
+            $fimCoberto = (new DateTimeImmutable((string) $conta['data_inicio']))
+                ->modify('-1 day')->format('Y-m-d');
+        }
+
+        $lacunas = [];
+        foreach ($datadas as $importacao) {
+            if ($fimCoberto !== null && $importacao['data_inicial'] > (new DateTimeImmutable($fimCoberto))->modify('+1 day')->format('Y-m-d')) {
+                $lacunas[] = [
+                    'inicio' => (new DateTimeImmutable($fimCoberto))->modify('+1 day')->format('Y-m-d'),
+                    'fim' => (new DateTimeImmutable((string) $importacao['data_inicial']))->modify('-1 day')->format('Y-m-d'),
+                ];
+            }
+            if ($fimCoberto === null || $importacao['data_final'] > $fimCoberto) {
+                $fimCoberto = (string) $importacao['data_final'];
+            }
+        }
+
+        return [
+            'tem_importacoes' => $datadas !== [],
+            'ultima_data' => $datadas === [] ? null : (string) $datadas[array_key_last($datadas)]['data_final'],
+            'lacunas' => $lacunas,
+        ];
+    }
+
+    /**
+     * Status de importação da conta do usuário, buscando as
+     * importações registradas.
+     *
+     * @return array{tem_importacoes:bool, ultima_data:?string, lacunas:list<array{inicio:string,fim:string}>}
+     */
+    public function statusDaConta(int $usuarioId, int $contaId): array
+    {
+        $conta = $this->contas->findByIdForUser($contaId, $usuarioId);
+        if ($conta === null) {
+            return ['tem_importacoes' => false, 'ultima_data' => null, 'lacunas' => []];
+        }
+        return self::resumirImportacoes($conta, $this->importacoes->listarPorConta($contaId));
+    }
+
+    /**
      * Importa um upload ($_FILES['arquivo']) para a conta do usuário.
      * Se a importação for a mais antiga (ou a primeira), a data de início
      * e o saldo anterior da conta são captados do extrato.
