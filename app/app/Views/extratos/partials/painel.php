@@ -31,6 +31,14 @@
             <p><a class="btn" href="/contas">Cadastrar conta</a></p>
         <?php endif; ?>
     <?php else: ?>
+        <?php
+        // Sem old (acesso inicial), a primeira conta fica pré-selecionada.
+        // Com old, usa exatamente o valor enviado — mesmo inválido (0/inexistente),
+        // para o erro "Selecione uma conta." não vir acompanhado de seleção.
+        $selecionadaId = array_key_exists('conta_id', $old)
+            ? (int) $old['conta_id']
+            : (int) $contas[0]['id'];
+        ?>
         <form class="importar-extrato-form card" method="post"
               action="/importar-extrato"
               enctype="multipart/form-data"
@@ -41,7 +49,7 @@
                 <select id="conta_id" name="conta_id" required>
                     <option value="">Selecione a conta</option>
                     <?php foreach ($contas as $conta): ?>
-                        <option value="<?php echo e((int) $conta['id']); ?>"<?php echo (int) ($old['conta_id'] ?? 0) === (int) $conta['id'] ? ' selected' : ''; ?>><?php echo e($conta['apelido']); ?></option>
+                        <option value="<?php echo e((int) $conta['id']); ?>"<?php echo $selecionadaId === (int) $conta['id'] ? ' selected' : ''; ?>><?php echo e($conta['apelido']); ?></option>
                     <?php endforeach; ?>
                 </select>
                 <?php if (!empty($errors['conta_id'])): ?>

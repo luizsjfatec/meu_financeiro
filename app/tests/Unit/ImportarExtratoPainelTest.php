@@ -16,14 +16,14 @@ use PHPUnit\Framework\TestCase;
 final class ImportarExtratoPainelTest extends TestCase
 {
     /** @param list<array<string,mixed>> $contas */
-    private function renderPainel(array $contas = [], array $old = [], array $errors = [], bool $viaAjax = true): string
+    private function renderPainel(array $contas = [], array $old = [], array $errors = [], bool $viaAjax = true, ?string $aviso = null): string
     {
         ob_start();
         View::partial('extratos', 'painel', [
             'contas' => $contas,
             'errors' => $errors,
             'old' => $old,
-            'aviso' => null,
+            'aviso' => $aviso,
             'viaAjax' => $viaAjax,
         ]);
         return (string) ob_get_clean();
@@ -61,6 +61,42 @@ final class ImportarExtratoPainelTest extends TestCase
         $this->assertStringNotContainsString('Principal', $html);
         $this->assertStringNotContainsString('ContaCorrente', $html);
         $this->assertStringNotContainsString('10,00', $html);
+    }
+
+    public function testPrimeiraContaPreSelecionadaSemOld(): void
+    {
+        $html = $this->renderPainel([
+            ['id' => 21, 'apelido' => 'Corrente'],
+            ['id' => 22, 'apelido' => 'Reserva'],
+        ]);
+        $this->assertStringContainsString('<option value="21" selected', $html);
+        $this->assertStringNotContainsString('<option value="22" selected', $html);
+        $this->assertStringNotContainsString('<option value="" selected', $html);
+    }
+
+    public function testMantemContaSelecionadaAposSucesso(): void
+    {
+        $html = $this->renderPainel(
+            [['id' => 21, 'apelido' => 'Corrente'], ['id' => 22, 'apelido' => 'Reserva']],
+            ['conta_id' => 22],
+            [],
+            true,
+            'Extrato importado: 2 lançamento(s) lançado(s).'
+        );
+        $this->assertStringContainsString('<option value="22" selected', $html);
+        $this->assertStringNotContainsString('<option value="21" selected', $html);
+        $this->assertStringContainsString('Extrato importado: 2 lançamento(s) lançado(s).', $html);
+    }
+
+    public function testSemSelecaoQuandoOldNaoTemContaValida(): void
+    {
+        $html = $this->renderPainel(
+            [['id' => 21, 'apelido' => 'Corrente'], ['id' => 22, 'apelido' => 'Reserva']],
+            ['conta_id' => 0],
+            ['conta_id' => 'Selecione uma conta.']
+        );
+        $this->assertStringNotContainsString(' selected', $html);
+        $this->assertStringContainsString('Selecione uma conta.', $html);
     }
 
     public function testPreservaContaSelecionadaEmCasoDeErro(): void

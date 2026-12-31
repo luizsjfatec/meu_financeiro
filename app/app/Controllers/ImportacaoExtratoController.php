@@ -100,7 +100,12 @@ final class ImportacaoExtratoController
         $arquivo = isset($_FILES['arquivo']) && is_array($_FILES['arquivo']) ? $_FILES['arquivo'] : [];
         $result = (new ImportacaoExtratoService())->importar($usuarioId, $contaId, $arquivo);
         if ($result['success']) {
-            $this->responder(['aviso' => $result['aviso']]);
+            // Preserva a conta selecionada: o usuário pode importar vários
+            // extratos seguidos sem re-selecionar a conta a cada vez.
+            $this->responder([
+                'aviso' => $result['aviso'],
+                'old' => ['conta_id' => $contaId],
+            ]);
             return;
         }
         // O service devolve old['id']; a tela usa old['conta_id'].
