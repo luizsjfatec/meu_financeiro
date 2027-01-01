@@ -2,9 +2,10 @@
 
 Controle financeiro pessoal — PHP 8.4 + Apache + PostgreSQL, mobile-first.
 
-## Estado atual (29/12/2026)
+## Estado atual (01/01/2027)
 
-Autenticação completa e testada no container:
+Autenticação, categorias, contas e importação de extratos implementadas e
+testadas no container:
 
 - Cadastro e login por e-mail/senha, com **confirmação de e-mail bloqueante**
   (token de uso único, só hash no banco, e-mail via Resend) e recuperação/reset
@@ -16,14 +17,26 @@ Autenticação completa e testada no container:
 - **"Meus dados"** (`/meus-dados`): definir/alterar senha, trocar e-mail de
   registro (desvincula do Google e encerra a sessão), vincular/desvincular
   Google (vínculo só para `@gmail.com`).
+- **Categorias em 2 níveis** (`/categorias`): tela própria na área de operação
+  da home (AJAX) ou página completa em acesso direto.
+- **Contas bancárias** (`/contas`): saldo calculado (base manual de data de
+  início + saldo anterior, ou do extrato mais antigo, somando lançamentos).
+  Importação de extrato (CSV, TXT, OFX, XLSX e PDF com texto) na edição da
+  conta, com deduplicação por chave única e ajuste de saldo automático em
+  períodos sem cobertura.
+- **Tela direta de importar extrato** (`/importar-extrato`): listbox só com
+  o apelido das contas + upload; acessível pelo acesso rápido da home e pelos
+  menus (Lançamentos) desktop/mobile. Mostra o último registro importado e
+  os períodos faltantes ("falta período X a Y"), também na tela de contas.
 - Tela inicial pública (`/`) e home pós-login (`/home`) com menu mobile
-  (drawer) / menu desktop com submenus e apenas 3 botões de acesso rápido
-  ainda fictícios (Novo Lançamento, Saldos, Fluxo de Caixa) — as telas
-  reais de finanças entram nas próximas fases.
+  (drawer) / menu desktop com submenus; acesso rápido com 4 botões (Novo
+  Lançamento, Importar Extrato, Saldos, Fluxo de Caixa) — Importar Extrato
+  já funciona; os demais ainda são fictícios.
 - Branding: logotipo na tela inicial e na home, favicon e `site.webmanifest`.
 
-Schema de autenticação em `docs/sql/001_autenticacao.sql` (aplicado à mão no
-Postgres do container — sem auto-migrate).
+Schemas em `docs/sql/` (`001_autenticacao.sql`, `002_categorias.sql`,
+`003_contas_movimentos.sql`), aplicados à mão no Postgres do container —
+sem auto-migrate.
 
 ## Estrutura
 
@@ -48,16 +61,12 @@ docker compose --env-file ../.env up --build
 
 ## Próximos passos
 
-1. Schema inicial do banco para os dados financeiros (lançamentos, contas,
-   cartões, categorias) — `app/doc/ARQUITETURA.md`.
-2. Categorias em 2 níveis (tela própria) + CRUD de lançamentos com valor de
-   sinal (receita positiva / despesa negativa) e categoria opcional.
-3. Listar/filtrar lançamentos, saldo do período e resumo por categoria;
-   editar/excluir lançamento.
-4. Contas bancárias e importação de extrato para atualizar saldos.
-5. Cartões + previsão de faturas.
-6. Fluxo de caixa passado/futuro e recorrentes (simulações por *x* meses).
-7. Validar mobile-first em tela pequena, testar na máquina B e decidir
+1. CRUD de lançamentos com valor de sinal (receita positiva / despesa
+   negativa) e categoria opcional; listar/filtrar, saldo do período e resumo
+   por categoria; editar/excluir lançamento.
+2. Cartões + previsão de faturas.
+3. Fluxo de caixa passado/futuro e recorrentes (simulações por *x* meses).
+4. Validar mobile-first em tela pequena, testar na máquina B e decidir
    deploy/URL pública (registrar a URI de callback HTTPS no Google Cloud).
 
 Decisões pendentes de detalhe (formato de extrato, regra de parcelas,

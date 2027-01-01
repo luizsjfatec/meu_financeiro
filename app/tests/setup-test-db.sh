@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cria o banco de teste descartável e aplica os SQL idempotentes 001/002.
+# Cria o banco de teste descartável e aplica os SQL idempotentes 001/002/003.
 # Rodar da RAIZ do repo, com o container db de pé:
 #   ./app/tests/setup-test-db.sh
 # O nome do banco é fixo (meu_financeiro_test) e o bootstrap do PHPUnit

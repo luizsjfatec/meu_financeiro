@@ -1,9 +1,10 @@
 # Planejamento — meu_financeiro
 
-> Documento humano de requisitos e planejamento. Atualizado em 29/12/2026
-> (autenticação completa: e-mail/senha com confirmação bloqueante e Google
-> OAuth testado de ponta a ponta; home com menus mobile/desktop e apenas
-> 3 botões fictícios de acesso rápido). Requisitos: mobile-first,
+> Documento humano de requisitos e planejamento. Atualizado em 01/01/2027
+> (autenticação completa; categorias em 2 níveis; contas bancárias com
+> importação de extratos — CSV/TXT/OFX/XLSX/PDF — incluindo a tela direta
+> `/importar-extrato` e o status de importação com último registro e
+> períodos faltantes). Requisitos: mobile-first,
 > autenticação, fluxo
 > de caixa, cartões de crédito, categorias em 2 níveis e lançamento rápido.
 > Detalhes técnicos (schema, decisões de implementação) vivem em
@@ -128,10 +129,13 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
 - [x] Se os 6 itens de topo não couberem na largura disponível — inclusive
       ao aumentar/reduzir o zoom — exibe-se o menu mobile em vez do
       desktop.
-- [x] Acesso rápido na tela inicial com **só 3 botões** (acesso mais
-      rápido): Novo Lançamento, Saldos e Fluxo de Caixa. Todos os
-      destinos de menu e de acesso rápido são fictícios por ora, exceto
-      **Meus Dados** e **Sair**, que já têm endpoint.
+- [x] Acesso rápido na tela inicial com **4 botões** (acesso mais
+      rápido): Novo Lançamento, Importar Extrato, Saldos e Fluxo de
+      Caixa. **Importar Extrato** é real (feito em 31/12/2026 — tela
+      direta `/importar-extrato`, ver item 3.1); os demais destinos de
+      acesso rápido e os itens de menu ainda são fictícios, exceto
+      **Contas Bancárias**, **Categorias**, **Meus Dados** e **Sair**,
+      que já têm endpoint.
 - [ ] Ideia registrada (a refinar na implementação): **Saldos** será um
       resumo com janelas hoje / 30 dias / 60 dias / 90 dias; **Fluxo de
       Caixa** será um relatório dia a dia.
@@ -164,6 +168,18 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
       duplicidade evitada por chave única (FITID ou data+valor+descrição);
       gap entre saldos gera lançamento de ajuste (categoria
       Ajustes/Ajuste de extrato) e é removido quando preenchido.
+- [x] **Tela direta de importar extrato** (`/importar-extrato`, feito em
+      31/12/2026): listbox só com o apelido das contas + upload, sem exibir
+      os dados completos da conta; acessível pelo acesso rápido da home e
+      pelos menus Lançamentos (desktop e mobile); sem contas cadastradas,
+      informa ao usuário e oferece botão para `/contas`. A primeira conta
+      vem pré-selecionada e a seleção é preservada após importar.
+- [x] **Status de importação** (feito em 01/01/2027): as duas telas de
+      importação mostram a data do último registro já importado (ou que
+      ainda não foi importado nenhum extrato na conta) e os períodos
+      faltantes ("falta período X a Y"), calculados pelos intervalos entre
+      períodos importados — sem confundir com dias sem movimento dentro de
+      períodos já importados.
 
 ## 4. Objetivos acessórios
 
@@ -237,15 +253,15 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
 
 ## Escopo inicial (revisado)
 
-- [ ] Autenticação: cadastro/login por e-mail/senha (com confirmação de
+- [x] Autenticação: cadastro/login por e-mail/senha (com confirmação de
       e-mail e reset de senha) e via Google (item 2).
 - [ ] Registrar receita/despesa: data, descrição, valor (com sinal, item 6)
       e categoria opcional (item 7).
 - [ ] Listar e filtrar lançamentos (por período, categoria e sem categoria).
 - [ ] Saldo do período e resumo por categoria.
 - [ ] Editar/excluir lançamento.
-- [ ] Contas bancárias e atualização de saldo por extrato (item 3.1).
-- [ ] Cadastro de categorias em 2 níveis, com tela própria (item 5).
+- [x] Contas bancárias e atualização de saldo por extrato (item 3.1).
+- [x] Cadastro de categorias em 2 níveis, com tela própria (item 5).
 - [ ] Cadastro de cartões e previsão de faturas (item 4.2).
 - [ ] Fluxo de caixa passado e futuro (item 3), incluindo recorrentes
       (item 4.1) nas simulações.
@@ -262,12 +278,13 @@ relatórios avançados.
       OAuth real** (state, troca de código, verificação JWKS local, fusão
       de conta) — **feito e testado** em 29/12/2026, com tela inicial
       pública, "Meus dados" e home pós-login com menus
-      mobile/desktop e 3 botões fictícios de acesso rápido (itens 2.1
-      e 2.3). Schema de autenticação em
-      `docs/sql/001_autenticacao.sql`.
-3. [ ] Definir o schema inicial do banco — em `app/doc/ARQUITETURA.md`.
-4. [ ] Categorias em 2 níveis (tela própria) + CRUD de lançamentos com valor
-      de sinal e categoria opcional.
+      mobile/desktop e acesso rápido (itens 2.1 e 2.3). Schema de
+      autenticação em `docs/sql/001_autenticacao.sql`.
+3. [x] Schema inicial do banco — `docs/sql/001_autenticacao.sql`,
+      `002_categorias.sql` e `003_contas_movimentos.sql` (detalhes em
+      `app/doc/ARQUITETURA.md`).
+4. [ ] CRUD de lançamentos com valor de sinal e categoria opcional
+      (categorias em 2 níveis, com tela própria, feitas em 29/12/2026).
 5. [x] Contas bancárias e importação de extrato para atualizar saldos —
       **feito e testado** em 30/12/2026 (64 testes PHPUnit, validação HTTP
       autenticada no container).

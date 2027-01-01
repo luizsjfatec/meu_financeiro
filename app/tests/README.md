@@ -15,7 +15,7 @@ cd container && docker compose --env-file ../.env up --build
 docker exec -w /var/www/html/app meu_financeiro-web-1 composer install
 
 # 2. Banco de teste (da raiz do repo; idempotente — cria
-#    meu_financeiro_test e aplica docs/sql/001 + 002)
+#    meu_financeiro_test e aplica docs/sql/001, 002 e 003)
 ./app/tests/setup-test-db.sh
 
 # 3. Rodar a suíte
@@ -33,16 +33,20 @@ e-mail real é enviado e nenhum OAuth real é tentado.
 
 - `tests/Unit/` — lógica sem banco: `View::escape`/componentes,
   `GoogleAuthService` (state de uso único, `isGmailEmail`, rejeitos
-  estruturais de `verifyIdToken`), `Auth` (CSRF) e o contrato HTML do
-  painel de categorias (`CategoriasPainelTest`: ícone de editar, checkbox
-  Ordenar por escopo, ↑/↓ ocultos por padrão, `data-acoes-escopo` — o que
-  o `App.js` depende; CSS/JS em si não são exercitados aqui).
+  estruturais de `verifyIdToken`), `Auth` (CSRF), `ExtratoParser`
+  (CSV/TXT/OFX/XLSX/PDF), o cálculo puro de status de importação
+  (`ImportacaoExtratoStatusTest`: último registro e lacunas de período)
+  e os contratos HTML dos painéis (`CategoriasPainelTest`,
+  `ContasPainelTest`, `ImportarExtratoPainelTest`: o que o `App.js`
+  depende; CSS/JS em si não são exercitados aqui).
 - `tests/Integration/` — Services contra o Postgres real
   (`TestCaseBase` limpa as tabelas com `TRUNCATE ... RESTART IDENTITY
   CASCADE` antes de cada caso): `CategoriaService` (códigos
   `01`/`01.01`, unicidade por escopo, limite 99, troca de `ordem`,
-  isolamento por usuário) e o núcleo de `AuthService` (cadastro,
-  confirmação bloqueante, reset, fusão Google, "Meus dados").
+  isolamento por usuário), o núcleo de `AuthService` (cadastro,
+  confirmação bloqueante, reset, fusão Google, "Meus dados"),
+  `ContaService` (CRUD, base manual, saldo calculado) e
+  `ImportacaoExtratoService` (parse → dedup → ajuste de gap).
 - `tests/setup-test-db.sh` — cria o banco de teste e aplica os SQL.
 
 ## Por que integração primeiro (e não unit com mocks)

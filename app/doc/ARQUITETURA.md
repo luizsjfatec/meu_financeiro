@@ -170,8 +170,12 @@ proposta, a confirmar antes da próxima migration.
 --             Sem campo `tipo` receita/despesa: o sinal do valor decide
 --             (item 6 do planejamento); categoria serve aos dois sinais.
 
--- contas: id, usuario_id (FK), apelido/nome, saldo_cents,
---         atualizado_em  -- pendente: saldo guardado vs. calculado p/ lançamentos
+-- contas: id, usuario_id (FK), ordem (única por usuário, só apresentação),
+--         apelido (único por usuário, case-insensitive), descricao,
+--         tipo ('ContaCorrente' | 'Investimento'), data_inicio +
+--         saldo_anterior_centavos (base manual opcional, sempre juntas).
+--         Saldo é calculado (base + lançamentos); nenhum saldo guardado
+--         (decidido e implementado em 30/12/2026, ver seção abaixo)
 
 -- cartoes: id, usuario_id (FK), apelido (único por usuário), bandeira,
 --          dia_fechamento (1-31), dia_vencimento (1-31)
@@ -359,6 +363,23 @@ Decisões já assumidas (confirmar no planejamento):
   vizinho, como nas categorias); o formulário de edição mostra o
   histórico de importações da conta. `ImportacaoExtratoService` orquestra
   parse → registro → dedup → recálculo de ajustes numa transação.
+- **Tela direta de importação** (`ImportacaoExtratoController`,
+  `GET/POST /importar-extrato`, `Views/extratos/`): mesmo processo da
+  edição de contas, mas sem exibir os dados completos da conta — só um
+  listbox com o `apelido` e o upload. Primeira conta pré-selecionada; a
+  seleção é preservada após importar. Acessos: botão de acesso rápido na
+  home e menus Lançamentos (desktop e mobile). Sem contas, mostra a
+  mensagem e um botão para `/contas`. `ImportacaoExtratoService::importar()`
+  é reutilizado sem alteração.
+- **Status de importação:** `ImportacaoExtratoService::resumirImportacoes()`
+  (puro, sem banco) + `statusDaConta()`: último registro importado
+  (`MAX(data_final)`) e períodos faltantes — intervalos entre períodos
+  importados contíguos, incluindo o início da conta quando há saldo
+  anterior definido; dias sem movimento dentro de um período importado
+  não geram lacuna. Exibido nas duas telas como "Último registro
+  importado: DD/MM/AAAA" / "Nenhum extrato importado ainda nesta conta."
+  e "Falta período X a Y". Na tela de contas, o status vai em
+  `data-status` do botão de editar e é renderizado pelo `App.js`.
 
 ## Convenções
 
@@ -369,10 +390,10 @@ Decisões já assumidas (confirmar no planejamento):
 - Nenhuma credencial no código — conexão montada a partir de `DB_*` do ambiente,
   credenciais OAuth e `RESEND_*` também só via ambiente.
 
-## Implicações para o container (próximo passo)
+## Implicações para o container
 
-O padrão acima fixa decisões que o `container/` precisa respeitar (detalhe em
-`../../container/README.md`):
+O padrão acima fixa decisões que o `container/` respeita (implementado em
+`container/`, detalhe em `../../container/README.md`):
 
 - **Apache `mod_php` + `mod_rewrite`**, DocumentRoot em `app/public` —
   qualquer outro setup (FPM/nginx) exige reescrever `.htaccess`, sessão e
@@ -407,6 +428,9 @@ O padrão acima fixa decisões que o `container/` precisa respeitar (detalhe em
       (`docs/sql/003_contas_movimentos.sql`): saldo calculado (base
       manual + lançamentos), sem saldo guardado; importação de extratos
       com controle próprio e ajuste de gap.
+- [x] Tela direta de importação (`/importar-extrato`, 31/12/2026) e
+      status de importação (último registro + períodos faltantes,
+      01/01/2027), nas duas telas.
 - [ ] Confirmar schema das demais tabelas (parcelas/faturas,
       recorrências, tipo em categorias).
 - [ ] Migrations: SQL manual versionado em `docs/sql/` (001 aplicado

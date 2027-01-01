@@ -72,9 +72,9 @@ o `db` sobe com credencial vazia e o `web` sem as variáveis do `.env`.
 - [x] `docker compose config` válido; imagem construída; `web` e `db` sobem.
 - [x] `php -v` 8.4 e extensões `pdo_pgsql`, `curl`, `openssl` presentes;
       `session.save_path` gravável por `www-data`.
-- [x] `curl http://localhost:8082` responde pelo Apache (com um
-      `index.php` temporário, removido depois: 200 e `APP_ENV=dev` via
-      `getenv()`; sem ele, 403 — `app/public/` ainda sem front controller)
-      e PDO conecta ao `db` usando as variáveis do `.env`.
-- [ ] `php -l` nos arquivos do app, quando houver código, e página/fluxo
-      funcionando. Nunca expor `phpinfo()` no DocumentRoot.
+- [x] `curl http://localhost:8082` responde pelo Apache via o front
+      controller `app/public/index.php` (200, `APP_ENV=dev` via
+      `getenv()`) e PDO conecta ao `db` usando as variáveis do `.env`.
+- [x] `php -l` nos arquivos do app e páginas/fluxos funcionando
+      (home, categorias, contas, `/importar-extrato`, suíte PHPUnit).
+      Nunca expor `phpinfo()` no DocumentRoot.
