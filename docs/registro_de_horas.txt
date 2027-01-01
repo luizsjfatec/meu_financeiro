@@ -32,11 +32,32 @@
             pesquisa geral sobre possibilidades de resolver isso
 
 2026-12-30 
-    11:45-12:15 17:15-18:30
+    11:45-12:15 17:15-18:00 18:45-20:00 21:30-22:30
         cadastro de contas, ajustes de layout 
+        problema com LLM
             A LLM Muse Glimer levou 1h para tratar isso
             Análise da sessão deu 3.472.615 tokens trafegados
                 sendo 33.250 tokens de respostas da LLM
+            alterações de comportamento solicitadas ao proprio OpenCode
+            informado o admin da infra
+            passou mais uma alteração (skill literal), implementada
+        baixar extratos nos diversos formatos para usar de modelo
+        testar a importação de extratos
+
+2026-12-31
+    18:00-19:00
+        Contas / Extratos
+            função direta de importação de extratos        
+            teste importando meus extratos
+            corrigir pre-selecao e manter a conta selecionada
+            acrescentar a info de ultima data importada e de periodos faltantes
+        Tela de Cartões
+            cadastro inicial
+                descricao, dia fatura, dia pagto
+                
+
+
+
                 
 
         
