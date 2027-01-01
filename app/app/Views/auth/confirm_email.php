@@ -9,6 +9,6 @@
     <?php endif; ?>
     <p><a class="btn" href="/home">Ir para o início</a> <a class="btn btn-secondary" href="/login">Entrar</a></p>
 </main>
-<script src="/js/App.js" defer></script>
+<script src="<?php echo e(\App\Core\View::assetUrl('js/App.js')); ?>" defer></script>
 </body>
 </html>

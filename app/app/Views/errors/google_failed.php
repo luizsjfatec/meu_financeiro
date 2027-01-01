@@ -4,6 +4,6 @@
     <p><?php echo htmlspecialchars($message ?? 'Ocorreu um erro inesperado. Tente novamente ou use e-mail e senha.', ENT_QUOTES, 'UTF-8'); ?></p>
     <p><a class="btn" href="/login">Entrar com e-mail e senha</a> <a class="btn btn-secondary" href="/meus-dados">Meus dados</a></p>
 </main>
-<script src="/js/App.js" defer></script>
+<script src="<?php echo e(\App\Core\View::assetUrl('js/App.js')); ?>" defer></script>
 </body>
 </html>

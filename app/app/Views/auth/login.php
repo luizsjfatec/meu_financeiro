@@ -27,6 +27,6 @@
     <p><a href="/recuperar-senha">Esqueci a senha</a> · <a href="/confirmacao/reenviar">Reenviar confirmação de e-mail</a></p>
     <p>Não tem conta? <a href="/cadastro">Criar conta</a></p>
 </main>
-<script src="/js/App.js" defer></script>
+<script src="<?php echo e(\App\Core\View::assetUrl('js/App.js')); ?>" defer></script>
 </body>
 </html>

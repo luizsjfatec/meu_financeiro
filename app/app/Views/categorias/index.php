@@ -8,6 +8,6 @@
         'viaAjax' => false,
     ]); ?>
 </main>
-<script src="/js/App.js" defer></script>
+<script src="<?php echo e(\App\Core\View::assetUrl('js/App.js')); ?>" defer></script>
 </body>
 </html>

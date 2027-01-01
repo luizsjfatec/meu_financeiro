@@ -38,6 +38,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 
 \App\Core\View::setViewsDir(__DIR__ . '/../app/Views');
+\App\Core\View::setPublicDir(__DIR__ . '/../public');
 
 // O helper e() vive no Bootstrap.php (carregado só pelo front controller);
 // as views de erro usam e(), então definimos aqui o mesmo escape.

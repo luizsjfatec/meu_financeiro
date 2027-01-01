@@ -37,6 +37,6 @@
     <?php endif; ?>
     <p>Já tem conta? <a href="/login">Entrar</a></p>
 </main>
-<script src="/js/App.js" defer></script>
+<script src="<?php echo e(\App\Core\View::assetUrl('js/App.js')); ?>" defer></script>
 </body>
 </html>

@@ -6,6 +6,6 @@
     <p><a href="/confirmacao/reenviar">Não recebeu? Reenviar confirmação</a></p>
     <p><a class="btn" href="/login">Ir para o login</a></p>
 </main>
-<script src="/js/App.js" defer></script>
+<script src="<?php echo e(\App\Core\View::assetUrl('js/App.js')); ?>" defer></script>
 </body>
 </html>

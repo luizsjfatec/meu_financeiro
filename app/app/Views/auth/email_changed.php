@@ -5,6 +5,6 @@
     <p>Enviamos um link de confirmação para esse novo endereço. O acesso fica <strong>bloqueado</strong> até você confirmar — e, se sua conta estava vinculada ao Google, essa vinculação foi removida.</p>
     <p><a class="btn" href="/login">Ir para o login</a></p>
 </main>
-<script src="/js/App.js" defer></script>
+<script src="<?php echo e(\App\Core\View::assetUrl('js/App.js')); ?>" defer></script>
 </body>
 </html>

@@ -44,6 +44,7 @@ session_start();
 Auth::csrfToken();
 
 View::setViewsDir(__DIR__ . '/Views');
+View::setPublicDir(__DIR__ . '/../public');
 
 /** Escape de saída para views (HTML). */
 function e(string|int|null $value): string

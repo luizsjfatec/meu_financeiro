@@ -28,6 +28,23 @@ final class ViewTest extends TestCase
         $this->assertStringContainsString('https://example.test/auth', $html);
     }
 
+    public function testAssetUrlVersionaComMd5DoArquivo(): void
+    {
+        View::setPublicDir(__DIR__ . '/../../public');
+
+        $esperado = '/js/App.js?v=' . md5_file(__DIR__ . '/../../public/js/App.js');
+        $this->assertSame($esperado, View::assetUrl('js/App.js'));
+        // Segunda chamada no mesmo request devolve a mesma URL (cache por request).
+        $this->assertSame($esperado, View::assetUrl('js/App.js'));
+    }
+
+    public function testAssetUrlArquivoInexistenteDevolveSemVersao(): void
+    {
+        View::setPublicDir(__DIR__ . '/../../public');
+
+        $this->assertSame('/js/nao-existe.js', View::assetUrl('js/nao-existe.js'));
+    }
+
     public function testComponentInexistenteLancaExcecao(): void
     {
         $this->expectException(\RuntimeException::class);

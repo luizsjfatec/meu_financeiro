@@ -11,9 +11,39 @@ final class View
 {
     private static string $viewsDir = '';
 
+    private static string $publicDir = '';
+
+    /** @var array<string, string> URL já calculada por caminho relativo, por request. */
+    private static array $assetUrls = [];
+
     public static function setViewsDir(string $dir): void
     {
         self::$viewsDir = rtrim($dir, '/');
+    }
+
+    public static function setPublicDir(string $dir): void
+    {
+        self::$publicDir = rtrim($dir, '/');
+        self::$assetUrls = [];
+    }
+
+    /**
+     * URL de asset estático versionada pelo MD5 do arquivo (?v=<md5>).
+     * A cada alteração do conteúdo a URL muda, então o navegador trata
+     * como recurso novo e um F5 simples baixa a versão nova — sem
+     * Ctrl+Shift+R. Sem publicDir configurado ou arquivo ausente,
+     * devolve o caminho sem versão (a página não quebra).
+     */
+    public static function assetUrl(string $relativePath): string
+    {
+        $url = '/' . ltrim($relativePath, '/');
+        if (self::$publicDir === '' || isset(self::$assetUrls[$relativePath])) {
+            return self::$assetUrls[$relativePath] ?? $url;
+        }
+        $hash = is_file(self::$publicDir . '/' . ltrim($relativePath, '/'))
+            ? md5_file(self::$publicDir . '/' . ltrim($relativePath, '/'))
+            : false;
+        return self::$assetUrls[$relativePath] = $hash !== false ? $url . '?v=' . $hash : $url;
     }
 
     public static function escape(string|int|null $value): string

@@ -4,6 +4,6 @@
     <p>Este endereço não aceita esse tipo de acesso.</p>
     <p><a class="btn" href="/">Voltar para o início</a></p>
 </main>
-<script src="/js/App.js" defer></script>
+<script src="<?php echo e(\App\Core\View::assetUrl('js/App.js')); ?>" defer></script>
 </body>
 </html>
