@@ -11,6 +11,6 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/img/apple-touch-icon.png">
     <link rel="manifest" href="/site.webmanifest">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="<?php echo e(\App\Core\View::assetUrl('css/app.css')); ?>">
 </head>
 <body>

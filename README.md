@@ -4,80 +4,87 @@ Controle financeiro pessoal — PHP 8.4 + Apache + PostgreSQL, mobile-first.
 
 ## Estado atual (01/01/2027)
 
-Autenticação, categorias, contas e importação de extratos implementadas e
-testadas no container:
+Autenticação, cadastros, importação de extratos e registro de lançamentos
+implementados e validados no container:
 
-- Cadastro e login por e-mail/senha, com **confirmação de e-mail bloqueante**
-  (token de uso único, só hash no banco, e-mail via Resend) e recuperação/reset
-  de senha.
-- **Login com Google (OAuth 2.0) funcionando de ponta a ponta**: troca de
-  código, verificação do `id_token` contra o JWKS do Google (sem SDK) e
-  **fusão de conta em qualquer direção** — e-mail do Google já cadastrado
-  por senha vira uma só conta; contas Google nascem confirmadas.
-- **"Meus dados"** (`/meus-dados`): definir/alterar senha, trocar e-mail de
-  registro (desvincula do Google e encerra a sessão), vincular/desvincular
-  Google (vínculo só para `@gmail.com`).
-- **Categorias em 2 níveis** (`/categorias`): tela própria na área de operação
-  da home (AJAX) ou página completa em acesso direto.
-- **Contas bancárias** (`/contas`): saldo calculado (base manual de data de
-  início + saldo anterior, ou do extrato mais antigo, somando lançamentos).
-  Importação de extrato (CSV, TXT, OFX, XLSX e PDF com texto) na edição da
-  conta, com deduplicação por chave única e ajuste de saldo automático em
-  períodos sem cobertura.
-- **Tela direta de importar extrato** (`/importar-extrato`): listbox só com
-  o apelido das contas + upload; acessível pelo acesso rápido da home e pelos
-  menus (Lançamentos) desktop/mobile. Mostra o último registro importado e
-  os períodos faltantes ("falta período X a Y"), também na tela de contas.
-- Tela inicial pública (`/`) e home pós-login (`/home`) com menu mobile
-  (drawer) / menu desktop com submenus; acesso rápido com 4 botões (Novo
-  Lançamento, Importar Extrato, Saldos, Fluxo de Caixa) — Importar Extrato
-  já funciona; os demais ainda são fictícios.
-- Branding: logotipo na tela inicial e na home, favicon e `site.webmanifest`.
+- Cadastro e login por e-mail/senha, com confirmação de e-mail bloqueante,
+  recuperação de senha e integração de e-mail via Resend.
+- Login com Google OAuth 2.0, verificação local do `id_token` e fusão de
+  contas; tela “Meus dados” para senha, e-mail e vínculo Google.
+- Categorias por usuário em dois níveis (`/categorias`), organizadas por
+  ordem, para receitas e despesas.
+- Contas bancárias (`/contas`), saldo calculado e importação de extratos
+  CSV, TXT, OFX, XLSX e PDF com texto. Importações são deduplicadas e podem
+  gerar ajustes de saldo para períodos sem cobertura.
+- Tela `/importar-extrato`, ligada à edição de contas, ao acesso rápido e aos
+  menus desktop e mobile. Mostra último período importado e lacunas entre
+  importações.
+- Registro de lançamentos em `/lancamentos`, também disponível pelo acesso
+  rápido da home e pelo menu Lançamentos. Data padrão hoje, sem datas futuras;
+  a tela preserva a data após salvar. Em conta, receita/despesa é escolhida
+  separadamente. O valor aceita dígitos e formata centavos automaticamente
+  (`123456` → `1.234,56`).
+- Lançamentos têm descrição opcional de até 30 caracteres e classificação
+  opcional. Os seletores de categoria principal e subcategoria respeitam a
+  ordem cadastrada; um único `categoria_id` guarda a opção escolhida e o pai
+  pode ser recuperado por `categorias.parent_id`.
+- Compras de cartão são sempre despesas. O evento guarda a compra e sua
+  categoria; cada parcela prevista alimenta o fluxo de caixa na conta
+  vinculada ao cartão, na data prevista de pagamento e sob `Cartões / Fatura
+  Agrupada`. Centavos restantes são distribuídos nas primeiras parcelas.
+- Formulários adaptam-se a mobile e desktop. `App.js` e `app.css` são
+  versionados nas páginas pelo MD5 do conteúdo para recarregar quando mudam.
 
-Schemas em `docs/sql/` (`001_autenticacao.sql`, `002_categorias.sql`,
-`003_contas_movimentos.sql`), aplicados à mão no Postgres do container —
-sem auto-migrate.
+As migrations SQL `001` a `007` vivem em `docs/sql/`. São aplicadas
+manualmente no banco de desenvolvimento, sem auto-migrate. O setup do banco
+de teste aplica a sequência completa.
 
 ## Estrutura
 
-- `app/` — código da aplicação (PHP puro, sem framework). Detalhes de
-  arquitetura e convenções: `app/doc/ARQUITETURA.md`.
-- `container/` — Docker (Apache + PHP 8.4 + PostgreSQL 16), só para esta
-  aplicação. Ver `container/README.md`.
-- `docs/` — planejamento e to-do em linguagem humana:
-  `docs/PLANEJAMENTO.md`.
+- `app/` — aplicação PHP sem framework; arquitetura em `app/doc/ARQUITETURA.md`.
+- `container/` — Docker com Apache, PHP 8.4 e PostgreSQL 16; veja
+  `container/README.md`.
+- `docs/` — planejamento humano em `docs/PLANEJAMENTO.md` e migrations SQL.
 
 ## Rodando localmente
 
 ```bash
-cp .env.example .env   # depois preencha localmente — o .env nunca é versionado
+cp .env.example .env   # preencha localmente; .env não é versionado
 cd container
 docker compose --env-file ../.env up --build
 ```
 
-- Web: http://localhost:8082 · Postgres no host: `5433`
-- O `--env-file` é necessário: alimenta o `db` e o `env_file` do `web`.
-- Migrations são SQL manual em `docs/sql/*.sql`, aplicadas à mão contra o `db`.
+- Web: http://localhost:8082
+- PostgreSQL no host: `5433`
+- `--env-file` alimenta o serviço `db` e o ambiente do `web`.
+
+## Testes
+
+Com os containers ativos, da raiz do repositório:
+
+```bash
+./app/tests/setup-test-db.sh
+docker exec -e DB_NAME=meu_financeiro_test -w /var/www/html/app \
+    meu_financeiro-web-1 php vendor/bin/phpunit
+```
+
+O PHPUnit roda no container PHP 8.4 contra `meu_financeiro_test`; o bootstrap
+recusa qualquer banco cujo nome não contenha `test`.
 
 ## Próximos passos
 
-1. CRUD de lançamentos com valor de sinal (receita positiva / despesa
-   negativa) e categoria opcional; listar/filtrar, saldo do período e resumo
-   por categoria; editar/excluir lançamento.
-2. Cartões + previsão de faturas.
-3. Fluxo de caixa passado/futuro e recorrentes (simulações por *x* meses).
-4. Validar mobile-first em tela pequena, testar na máquina B e decidir
-   deploy/URL pública (registrar a URI de callback HTTPS no Google Cloud).
+1. Listar e filtrar lançamentos; editar e excluir lançamentos existentes.
+2. Relatórios de saldos, fluxo de caixa e faturas conciliadas com importações.
+3. Recorrências e simulações de previsão.
+4. Validar em aparelho/tela pequena e na máquina B; decidir deploy e URL
+   pública.
 
-Decisões pendentes de detalhe (formato de extrato, regra de parcelas,
-detecção de recorrentes etc.) estão em `docs/PLANEJAMENTO.md`.
+Detalhes de produto e itens pendentes estão em `docs/PLANEJAMENTO.md`.
 
 ## Regras
 
-- **Nenhum segredo versionado** — tudo via `.env` (placeholders em
-  `.env.example`); o repo é público.
-- Validar sempre no container antes de reportar pronto (`php -l`, `curl`,
-  testes de banco quando houver).
-- Commits em português, um tema por commit. Push só com pedido do usuário.
+- Nenhum segredo versionado; tudo configurável vem do ambiente.
+- Validar no container antes de reportar alterações prontas.
+- Commits em português; commit e push só quando solicitados.
 
-Instruções para agentes: `AGENTS.md`.
+Instruções do projeto: `AGENTS.md`.

@@ -74,6 +74,24 @@ final class CategoriaService
         return $arvore;
     }
 
+    /** @return array<string,mixed>|null */
+    public function buscar(int $usuarioId, int $id): ?array
+    {
+        return $this->categorias->findByIdForUser($id, $usuarioId);
+    }
+
+    /** Reutiliza ou cria categoria nomeada, respeitando escopo e ordem. */
+    public function garantirCategoria(int $usuarioId, ?int $parentId, string $nome): int
+    {
+        $existente = $this->categorias->buscarPorNome($usuarioId, $parentId, $nome);
+        if ($existente !== null) return (int)$existente['id'];
+        $ordem = $this->categorias->proximaOrdem($usuarioId, $parentId);
+        if ($ordem > self::MAX_POR_ESCOPO) {
+            throw new \RuntimeException('Limite de categorias atingido.');
+        }
+        return $this->categorias->create($usuarioId, $parentId, $nome, $ordem);
+    }
+
     /** @return array{success:bool, errors:array<string,string>, old:array<string,mixed>} */
     public function criar(int $usuarioId, array $input): array
     {

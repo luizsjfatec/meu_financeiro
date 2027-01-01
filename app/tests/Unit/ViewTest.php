@@ -38,6 +38,18 @@ final class ViewTest extends TestCase
         $this->assertSame($esperado, View::assetUrl('js/App.js'));
     }
 
+    public function testAssetUrlVersionaCssComMd5DoArquivo(): void
+    {
+        View::setPublicDir(__DIR__ . '/../../public');
+
+        $esperado = '/css/app.css?v=' . md5_file(__DIR__ . '/../../public/css/app.css');
+        $this->assertSame($esperado, View::assetUrl('css/app.css'));
+        ob_start();
+        View::partial('layout', 'head', ['title' => 'Teste']);
+        $html = (string)ob_get_clean();
+        $this->assertStringContainsString('href="' . $esperado . '"', $html);
+    }
+
     public function testAssetUrlArquivoInexistenteDevolveSemVersao(): void
     {
         View::setPublicDir(__DIR__ . '/../../public');

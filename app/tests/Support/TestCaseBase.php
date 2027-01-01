@@ -20,7 +20,7 @@ abstract class TestCaseBase extends TestCase
     {
         parent::setUp();
         $this->pdo()->exec(
-            'TRUNCATE lancamentos, importacoes_extrato, cartoes, contas, categorias, credenciais, tokens_verificacao, usuarios RESTART IDENTITY CASCADE'
+            'TRUNCATE parcelas_cartao_previstas, eventos_cartao, lancamentos, importacoes_extrato, cartoes, contas, categorias, credenciais, tokens_verificacao, usuarios RESTART IDENTITY CASCADE'
         );
         $_SESSION = [];
     }

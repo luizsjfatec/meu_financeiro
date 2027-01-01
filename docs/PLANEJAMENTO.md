@@ -195,24 +195,37 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
 
 ### 4.2 Gastos de cartão de crédito registrados no momento em que ocorrem
 
-- [ ] **Cadastro de cartões** com: apelido, bandeira, **dia de fechamento
-      da fatura** e **dia de vencimento** da fatura.
-- [ ] Ao registrar uma despesa de cartão de crédito, indicar: **data**
+- [x] Cadastro de cartão com descrição, dia de fechamento, dia de
+      pagamento e conta bancária vinculada (`docs/sql/004_cartoes.sql`).
+- [x] Ao registrar um lançamento de cartão de crédito, indicar: **data**
       (padrão: hoje), **cartão** (pelo apelido), **valor** e **parcelas**
       (padrão: 1).
-- [ ] Esse registro alimenta automaticamente o **controle de previsão de
+- [x] Esse registro alimenta automaticamente o **controle de previsão de
       faturas**: registrado **até a data de fechamento** → vence na próxima
       fatura; registrado **após o fechamento** → vence na fatura seguinte.
       Em parcelas, cada parcela cai numa fatura consecutiva, a partir da
       fatura em que a compra entra.
-- [ ] A **previsão de valores de faturas** alimenta a previsão de fluxo de
+- [x] A **previsão de valores de faturas** alimenta a previsão de fluxo de
       caixa (item 3).
-- [ ] Pendente de definição: o valor informado é o total da compra ou o
-      valor de cada parcela (e como arredondar centavos ao dividir); se
-      fechamento/vencimento são dias do mês (e o que fazer em meses de
-      30/31 dias); e como evitar contagem dupla — a compra de cartão é um
-      lançamento realizado já, ou só vira saída no fluxo de caixa quando a
-      fatura é paga?
+- [x] Lançamento permite descrição opcional (até 30 caracteres) e seleção
+      ordenada de categoria principal/subcategoria. A compra do cartão guarda
+      essa classificação; as previsões no fluxo usam `Cartões / Fatura
+      Agrupada`. A caixa “Sem classificação” grava o único campo como nulo. O ID salvo é o da subcategoria quando selecionada, caso contrário, o da categoria principal; o vínculo pai fica em `categorias.parent_id`.
+- [x] A tela usa botões lado a lado para conta/cartão, mostra cartões
+      primeiro e pré-seleciona cartão quando há algum cadastrado; conta fica
+      pré-selecionada quando não há cartão. O layout desktop distribui os
+      campos em colunas, enquanto no mobile parcelas ficam junto do valor.
+      A ajuda do campo Valor abre por um botão circular `?`.
+- [x] Decisões: o valor informado é o total da compra; centavos restantes
+      são distribuídos nas primeiras parcelas; cartão é sempre despesa, mesmo
+      se o usuário digitar valor positivo. Na tela, o valor recebe somente
+      dígitos e monta centavos automaticamente; para conta, receita/despesa
+      é escolhida separadamente; datas de fechamento e pagamento
+      são dias do mês e meses curtos limitam o dia ao último
+      disponível. A compra não movimenta o fluxo na data de registro; cada
+      previsão de parcela é lançada no fluxo na data prevista de pagamento.
+      Implementado em `docs/sql/005_eventos_cartao.sql` e
+      `LancamentoService` (01/01/2027).
 
 ## 5. Categorias em 2 níveis
 
@@ -255,14 +268,15 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
 
 - [x] Autenticação: cadastro/login por e-mail/senha (com confirmação de
       e-mail e reset de senha) e via Google (item 2).
-- [ ] Registrar receita/despesa: data, descrição, valor (com sinal, item 6)
-      e categoria opcional (item 7).
+- [x] Registrar receita/despesa ou compra de cartão: data, valor, descrição
+      opcional e categoria opcional; registro em cartão gera previsão de fatura.
 - [ ] Listar e filtrar lançamentos (por período, categoria e sem categoria).
 - [ ] Saldo do período e resumo por categoria.
 - [ ] Editar/excluir lançamento.
 - [x] Contas bancárias e atualização de saldo por extrato (item 3.1).
 - [x] Cadastro de categorias em 2 níveis, com tela própria (item 5).
-- [ ] Cadastro de cartões e previsão de faturas (item 4.2).
+- [x] Cadastro de cartões, eventos de cartão e previsão inicial de faturas
+      no fluxo de caixa (item 4.2).
 - [ ] Fluxo de caixa passado e futuro (item 3), incluindo recorrentes
       (item 4.1) nas simulações.
 
@@ -283,12 +297,14 @@ relatórios avançados.
 3. [x] Schema inicial do banco — `docs/sql/001_autenticacao.sql`,
       `002_categorias.sql` e `003_contas_movimentos.sql` (detalhes em
       `app/doc/ARQUITETURA.md`).
-4. [ ] CRUD de lançamentos com valor de sinal e categoria opcional
-      (categorias em 2 níveis, com tela própria, feitas em 29/12/2026).
+4. [x] Registro de lançamentos em conta e cartão com categoria opcional,
+      máscara de valor e previsão de parcelas. Permanecem listagem, filtro,
+      edição e exclusão dos lançamentos.
 5. [x] Contas bancárias e importação de extrato para atualizar saldos —
       **feito e testado** em 30/12/2026 (64 testes PHPUnit, validação HTTP
       autenticada no container).
-6. [ ] Cartões + previsão de faturas (item 4.2).
+6. [x] Cartões + previsão inicial de faturas (item 4.2); conciliação com
+      faturas importadas permanece pendente.
 7. [ ] Fluxo de caixa passado/futuro e recorrentes por *x* meses (itens 3 e
       4.1).
 8. [ ] Validar mobile-first em aparelho/tela pequena e testar na máquina B;

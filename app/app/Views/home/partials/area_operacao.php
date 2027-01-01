@@ -3,7 +3,7 @@
 // Também devolvido sozinho por GET /home em AJAX, para o botão "← Início"
 // do painel de categorias voltar sem recarregar a página.
 $botoes = [
-    ['rotulo' => 'Novo Lançamento', 'descricao' => 'Registrar receita ou despesa'],
+    ['rotulo' => 'Novo Lançamento', 'descricao' => 'Registrar receita ou despesa', 'area' => '/lancamentos'],
     ['rotulo' => 'Importar Extrato', 'descricao' => 'Enviar extrato de uma conta', 'area' => '/importar-extrato'],
     ['rotulo' => 'Saldos', 'descricao' => 'Resumo de hoje, 30, 60 e 90 dias'],
     ['rotulo' => 'Fluxo de Caixa', 'descricao' => 'Dia a dia, passado e futuro'],

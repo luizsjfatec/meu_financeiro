@@ -10,6 +10,7 @@ use App\Controllers\CategoriaController;
 use App\Controllers\ContaController;
 use App\Controllers\HomeController;
 use App\Controllers\ImportacaoExtratoController;
+use App\Controllers\LancamentoController;
 use App\Controllers\ProfileController;
 use App\Core\Router;
 
@@ -62,6 +63,11 @@ $router->get('/cartoes/novo', [CartaoController::class, 'novo']);
 $router->post('/cartoes', [CartaoController::class, 'store']);
 $router->get('/cartoes/editar', [CartaoController::class, 'edit']);
 $router->post('/cartoes/editar', [CartaoController::class, 'update']);
+
+// Lançamentos manuais (fragmento AJAX no #area-operacao da home;
+// acesso direto devolve a página completa)
+$router->get('/lancamentos', [LancamentoController::class, 'index']);
+$router->post('/lancamentos', [LancamentoController::class, 'store']);
 
 // Importar extrato (fragmento AJAX no #area-operacao da home;
 // acesso direto devolve a página completa)

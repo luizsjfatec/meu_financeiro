@@ -32,4 +32,5 @@ Um único repositório (app + container): o container é parte do ambiente de de
 
 - Ler este `AGENTS.md` (e o `app/AGENTS.md` ao mexer no código) antes de alterar.
 - Validar sempre no container antes de reportar pronto: `php -l`, `curl` na página, e testes de banco quando houver.
-- Commits em português, descritivos, um tema por commit. Não fazer push sem pedido do usuário, a menos que a tarefa inclua explicitamente.
+- Commits em português, descritivos, um tema por commit. Não criar commit nem fazer push sem pedido explícito do usuário.
+- Ao implementar recursos, atualizar a documentação técnica e o planejamento humano pertinentes. Acesso ao banco Docker local está autorizado para migrations e validação necessárias; manter os testes isolados no banco `*_test`.

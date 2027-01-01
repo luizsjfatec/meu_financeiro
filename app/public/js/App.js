@@ -22,6 +22,14 @@ const App = {
         });
 
         document.addEventListener('click', (event) => {
+            const ajudaValor = event.target.closest('[data-action="toggle-valor-info"]');
+            if (ajudaValor) {
+                this.toggleValorInfo(ajudaValor);
+                return;
+            }
+            if (!event.target.closest('.lancamento-valor-campo')) {
+                this.closeValorInfo();
+            }
             const abrir = event.target.closest('[data-action="abrir-area"]');
             if (abrir) {
                 this.closeAllMenus();
@@ -105,6 +113,24 @@ const App = {
         });
 
         document.addEventListener('change', (event) => {
+            if (event.target.matches('[data-action="toggle-sem-categoria"]')) {
+                const form = event.target.closest('form');
+                const selects = form?.querySelector('[data-categorias-lancamento]');
+                if (selects) selects.hidden = event.target.checked;
+                return;
+            }
+            if (event.target.matches('[data-category-parent]')) {
+                this.atualizarSubcategorias(event.target);
+                return;
+            }
+            if (event.target.matches('input[name="tipo"][value="conta"], input[name="tipo"][value="cartao"]')) {
+                const form = event.target.closest('form');
+                if (form) form.dataset.tipo = event.target.value;
+                form?.querySelectorAll('[data-lancamento-tipo]').forEach((section) => {
+                    section.hidden = section.dataset.lancamentoTipo !== event.target.value;
+                });
+                return;
+            }
             if (event.target.matches('[data-ordenar-escopo]')) {
                 this.aplicarModoOrdenacao(event.target);
             }
@@ -112,6 +138,10 @@ const App = {
 
         document.addEventListener('input', (event) => {
             const field = event.target;
+            if (field.matches('[data-mask="dinheiro-centavos"]')) {
+                this.formatarValorCentavos(field);
+                return;
+            }
             if (field.dataset && field.dataset.validityrule) {
                 this.validateField(field);
                 if (field.dataset.validityrule === 'password') {
@@ -130,6 +160,10 @@ const App = {
                 this.validateField(field);
             }
         }, true);
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') this.closeValorInfo();
+        });
 
         document.addEventListener('submit', (event) => {
             const form = event.target;
@@ -623,6 +657,50 @@ const App = {
         form.querySelector('input[name="apelido"]')?.focus();
     },
 
+    toggleValorInfo(button) {
+        const info = document.getElementById(button.getAttribute('aria-controls'));
+        if (!info) return;
+        const opening = info.hidden;
+        info.hidden = !opening;
+        button.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        if (opening) button.setAttribute('aria-describedby', info.id);
+        else button.removeAttribute('aria-describedby');
+    },
+
+    closeValorInfo() {
+        document.querySelectorAll('[data-action="toggle-valor-info"][aria-expanded="true"]').forEach((button) => {
+            const info = document.getElementById(button.getAttribute('aria-controls'));
+            if (info) info.hidden = true;
+            button.setAttribute('aria-expanded', 'false');
+            button.removeAttribute('aria-describedby');
+        });
+    },
+
+    atualizarSubcategorias(parentSelect) {
+        const form = parentSelect.closest('form');
+        const childSelect = form?.querySelector('[data-category-child]');
+        if (!childSelect) return;
+        const parentId = parentSelect.value;
+        const options = [...childSelect.querySelectorAll('option[data-parent-id]')];
+        options.forEach((option) => { option.hidden = option.dataset.parentId !== parentId; });
+        const selecionada = options.find((option) => option.dataset.parentId === parentId);
+        const atualValida = options.some((option) => option.dataset.parentId === parentId && option.value === childSelect.value);
+        if (!atualValida) childSelect.value = selecionada?.value || '';
+    },
+
+    formatarValorCentavos(field) {
+        const digitos = field.value.replace(/\D/g, '').slice(0, 18);
+        if (digitos === '') {
+            field.value = '';
+            return;
+        }
+        const preenchido = digitos.padStart(3, '0');
+        const inteiro = preenchido.slice(0, -2).replace(/^0+(?=\d)/, '') || '0';
+        const inteiroAgrupado = inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        field.value = inteiroAgrupado + ',' + preenchido.slice(-2);
+        field.setSelectionRange(field.value.length, field.value.length);
+    },
+
     async submitAreaForm(form) {
         const parentId = form.querySelector('input[name="parent_id"]')?.value || null;
         try {
@@ -744,6 +822,7 @@ const App = {
         'cartao-criar': (form) => App.submitAreaForm(form),
         'cartao-editar': (form) => App.submitAreaForm(form),
         'importar-extrato': (form) => App.submitAreaForm(form),
+        'lancamento-criar': (form) => App.submitAreaForm(form),
     },
 };
 

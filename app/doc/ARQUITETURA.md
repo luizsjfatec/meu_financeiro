@@ -183,7 +183,7 @@ proposta, a confirmar antes da próxima migration.
 
 -- lancamentos: id, usuario_id (FK), data, descricao,
 --             valor_cents (inteiro SIGNED: > 0 receita, < 0 despesa; sem campo de tipo),
---             categoria_id (FK, NULL = sem categoria; ver planejamento item 7),
+--             categoria_id (FK para categoria principal ou subcategoria, NULL = sem categoria),
 --             conta_id (FK, NULL), cartao_id (FK, NULL),
 --             criado_em, atualizado_em
 -- parcelas_previstas: id, lancamento_id (FK), numero_parcela, fatura_ano_mes,
@@ -322,7 +322,7 @@ Decisões já assumidas (confirmar no planejamento):
   conteudo_bruto BYTEA, dados_json JSONB com os dados decodificados,
   status, contadores, erro) e `lancamentos` (movimento/fluxo de caixa:
   data, descricao, valor_centavos com sinal — positivo receita, negativo
-  despesa —, categoria_id/subcategoria_id, conta_id, origem
+  despesa —, categoria_id (categoria principal ou subcategoria), conta_id, origem
   `extrato`/`ajuste`/`manual`, importacao_id, chave_dedup única por
   (usuario_id, conta_id)).
 - **Dinheiro em centavos `BIGINT`**, nunca float: `App\Services\Moeda`
@@ -464,3 +464,50 @@ O padrão acima fixa decisões que o `container/` respeita (implementado em
 - [ ] Migrations: SQL manual versionado em `docs/sql/` (001 aplicado
       manualmente no Postgres do container, sem auto-migrate). Reavaliar
       ferramenta só se o volume de migrations justificar.
+
+
+## Lançamentos manuais e previsão de cartão
+
+`LancamentoController` atende `GET/POST /lancamentos`, no mesmo painel
+AJAX da home. No desktop, o formulário alinha os controles em colunas
+proporcionais; no mobile, mantém campos empilhados e parcelas ao lado do
+valor. A ajuda de Valor abre num tooltip circular `?`. Após salvar, a data
+selecionada é mantida; uma abertura nova usa a data de hoje. `LancamentoService` valida data (hoje ou anterior), valor e propriedade
+da conta/cartão. A tela de valor aceita dígitos, monta centavos da direita
+para a esquerda e apresenta separador brasileiro (ex.: `123456` →
+`1.234,56`), formato aceito por `Moeda::parse`. Na conta, um seletor
+separado define receita ou despesa; no cartão, o valor sempre é despesa.
+Conta bancária grava um
+`lancamentos.origem='manual'` na data escolhida. Evento de cartão grava
+`eventos_cartao` e suas parcelas em `parcelas_cartao_previstas`; cada
+parcela também cria `lancamentos.origem='previsao_cartao'` na conta
+bancária vinculada ao cartão, na data de pagamento prevista. As gravações
+do evento, parcelas e fluxo são atômicas.
+
+O valor no cartão é o total da compra. O ciclo de primeira parcela usa o
+dia de fechamento: data da compra até o fechamento (inclusive) usa o
+pagamento daquele mês; depois do fechamento usa o pagamento do mês
+seguinte. Meses curtos limitam o dia de pagamento ao último dia do mês.
+As parcelas distribuem o valor absoluto em centavos; os centavos restantes
+vão às primeiras parcelas. Cartão é sempre despesa: o evento e todas as
+parcelas guardam valores negativos, mesmo quando o usuário digita valor
+positivo; a soma corresponde ao negativo do total informado. Quantidade aceita: 1 a 120.
+`previsao_cartao` é tratada como movimento futuro previsto, distinto de
+movimento manual/extrato. O lançamento aceita descrição opcional de até
+30 caracteres. Categoria principal e subcategoria têm seletores dependentes ordenados
+pela ordem cadastrada. A classificação grava apenas um `categoria_id`:
+a subcategoria selecionada, quando existe, senão a categoria principal;
+`categorias.parent_id` permite recuperar a hierarquia. O checkbox sem
+classificação grava `NULL`. `lancamentos` e `eventos_cartao` têm um campo
+`categoria_id` cada. O evento mantém a classificação original da compra;
+cada parcela no fluxo usa `Cartões` / `Fatura Agrupada`, criada por
+usuário se ainda não existir.
+
+`View::assetUrl()` acrescenta o MD5 de `public/js/App.js` e
+`public/css/app.css` às URLs, para o navegador baixar o arquivo quando o
+conteúdo mudar, inclusive após um F5 simples.
+
+Migrations: aplicar `docs/sql/005_eventos_cartao.sql`,
+`docs/sql/006_classificacao_lancamentos.sql` e
+`docs/sql/007_categoria_unica.sql` manualmente ao banco de desenvolvimento;
+`app/tests/setup-test-db.sh` aplica as migrations 001–007 no banco de teste.
