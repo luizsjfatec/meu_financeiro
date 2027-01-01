@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../app/Bootstrap.php';
 
 use App\Controllers\AuthController;
+use App\Controllers\CartaoController;
 use App\Controllers\CategoriaController;
 use App\Controllers\ContaController;
 use App\Controllers\HomeController;
@@ -53,6 +54,14 @@ $router->get('/contas', [ContaController::class, 'index']);
 $router->post('/contas', [ContaController::class, 'store']);
 $router->post('/contas/editar', [ContaController::class, 'update']);
 $router->post('/contas/mover', [ContaController::class, 'move']);
+
+// Cartões (fragmento AJAX no #area-operacao da home;
+// acesso direto devolve a página completa)
+$router->get('/cartoes', [CartaoController::class, 'index']);
+$router->get('/cartoes/novo', [CartaoController::class, 'novo']);
+$router->post('/cartoes', [CartaoController::class, 'store']);
+$router->get('/cartoes/editar', [CartaoController::class, 'edit']);
+$router->post('/cartoes/editar', [CartaoController::class, 'update']);
 
 // Importar extrato (fragmento AJAX no #area-operacao da home;
 // acesso direto devolve a página completa)

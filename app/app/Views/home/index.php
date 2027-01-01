@@ -11,7 +11,7 @@ $menuMobile = [
     ['label' => 'Cartões/Faturas', 'fake' => true],
     'sep',
     ['label' => 'Contas Bancárias', 'area' => '/contas'],
-    ['label' => 'Cartões', 'fake' => true],
+    ['label' => 'Cartões', 'area' => '/cartoes'],
     ['label' => 'Categorias', 'area' => '/categorias'],
     ['label' => 'Recorrentes', 'fake' => true],
     'sep',
@@ -28,7 +28,7 @@ $menuDesktop = [
     ]],
     ['label' => 'Cadastro', 'children' => [
         ['label' => 'Contas', 'area' => '/contas'],
-        ['label' => 'Cartões', 'fake' => true],
+        ['label' => 'Cartões', 'area' => '/cartoes'],
         ['label' => 'Categorias', 'area' => '/categorias'],
     ]],
     ['label' => 'Relatórios', 'children' => [
@@ -139,6 +139,6 @@ $menuDesktop = [
         <?php \App\Core\View::partial('home', 'area_operacao'); ?>
     </div>
 </main>
-<script src="/js/App.js" defer></script>
+<script src="<?php echo e(\App\Core\View::assetUrl('js/App.js')); ?>" defer></script>
 </body>
 </html>

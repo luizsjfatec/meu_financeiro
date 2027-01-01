@@ -81,6 +81,21 @@ const App = {
                 });
                 return;
             }
+            const editarCartao = event.target.closest('[data-action="editar-cartao"]');
+            if (editarCartao) {
+                this.loadArea('/cartoes/editar?id=' + encodeURIComponent(editarCartao.dataset.id));
+                return;
+            }
+            const incluirCartao = event.target.closest('[data-action="incluir-cartao"]');
+            if (incluirCartao) {
+                this.loadArea('/cartoes/novo');
+                return;
+            }
+            const cancelarCartao = event.target.closest('[data-action="cancelar-formulario-cartao"]');
+            if (cancelarCartao) {
+                this.loadArea('/cartoes');
+                return;
+            }
             const cancelarConta = event.target.closest('[data-action="cancelar-formulario-conta"]');
             if (cancelarConta) {
                 const form = cancelarConta.closest('form');
@@ -726,6 +741,8 @@ const App = {
         'categoria-renomear': (form) => App.submitAreaForm(form),
         'conta-criar': (form) => App.submitAreaForm(form),
         'conta-editar': (form) => App.submitAreaForm(form),
+        'cartao-criar': (form) => App.submitAreaForm(form),
+        'cartao-editar': (form) => App.submitAreaForm(form),
         'importar-extrato': (form) => App.submitAreaForm(form),
     },
 };

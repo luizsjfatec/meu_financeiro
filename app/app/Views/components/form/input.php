@@ -1,5 +1,5 @@
 <?php
-// Props: name, label, type ('text'|'email'|'password'), value, error (string|null), autocomplete, required (bool), minlength (int|null), validityrule (string|null)
+// Props: name, label, type ('text'|'email'|'password'), value, error (string|null), autocomplete, required (bool), minlength (int|null), maxlength (int|null), validityrule (string|null)
 // Escapa tudo; nunca imprime senha de volta.
 $id = $name;
 $type = $type ?? 'text';
@@ -15,6 +15,7 @@ $value = ($type === 'password') ? '' : e($value ?? '');
         <?php if (!empty($autocomplete)): ?>autocomplete="<?php echo e($autocomplete); ?>"<?php endif; ?>
         <?php if (!empty($required)): ?>required<?php endif; ?>
         <?php if (!empty($minlength)): ?>minlength="<?php echo e((int) $minlength); ?>"<?php endif; ?>
+        <?php if (!empty($maxlength)): ?>maxlength="<?php echo e((int) $maxlength); ?>"<?php endif; ?>
         <?php if (!empty($validityrule)): ?>data-validityrule="<?php echo e($validityrule); ?>"<?php endif; ?>
     >
     <?php if (!empty($error)): ?>

@@ -381,6 +381,34 @@ Decisões já assumidas (confirmar no planejamento):
   e "Falta período X a Y". Na tela de contas, o status vai em
   `data-status` do botão de editar e é renderizado pelo `App.js`.
 
+## Cartões (implementados em 01/01/2027 — `docs/sql/004_cartoes.sql`)
+
+Cadastro apenas, nesta fase: `cartoes` com `descricao` (<= 20,
+única por usuário, case-insensitive), `dia_fechamento` e `dia_pagto`
+(dias do mês 1..31, padrão da fatura) e `conta_id` (conta bancária
+do usuário, FK `RESTRICT`, que será debitada na fatura). Sem
+bandeira/apelido, ordem ou previsão de faturas — importação de
+faturas fica para uma fase posterior.
+
+Fluxo: `CartaoController` (GET/POST `/cartoes`, AJAX → fragmento
+`cartoes/partials/painel`) → `CartaoService::criar` (valida
+descrição, dias e que a conta pertence ao usuário) →
+`CartaoRepository`. O painel abre sem formulário: só o botão
+"incluir Cartão" (`data-action="incluir-cartao"` → `GET
+/cartoes/novo`, formulário de cadastro com listbox de contas e a
+primeira pré-selecionada, com `old` preserva o valor enviado; botões
+Cadastrar cartão/Cancelar lado a lado, Cancelar recarrega `/cartoes`)
+e a listagem (descrição, dias e apelido da conta de débito, join com
+`contas`). Submit via `App.submitAreaForm` (`data-form="cartao-criar"`).
+Edição: a descrição na lista tem aparência de link
+(`data-action="editar-cartao"`) que carrega o painel em modo de
+alteração via `GET /cartoes/editar?id=` (mesmo formulário
+preenchido, `data-form="cartao-editar"`, botões Salvar/Cancelar lado
+a lado). O `POST /cartoes/editar` vai a `CartaoService::editar`
+(unicidade exclui o próprio cartão).
+Testes: `tests/Integration/CartaoServiceTest.php` e
+`tests/Unit/CartoesPainelTest.php`.
+
 ## Convenções
 
 - Todo POST de formulário é barrado pelo JavaScript se falhar na validação
