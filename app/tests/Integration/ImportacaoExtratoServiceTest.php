@@ -276,6 +276,128 @@ final class ImportacaoExtratoServiceTest extends TestCaseBase
         $this->assertSame(3, $this->totalLancamentos($userId, $contaId));
     }
 
+    /** @return array<string,mixed> entrada de $_FILES para PDF temporário */
+    private function uploadPdf(string $conteudo, string $nome = 'extrato.pdf'): array
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'extrato_');
+        file_put_contents($tmp, $conteudo);
+        return [
+            'name' => $nome,
+            'tmp_name' => $tmp,
+            'size' => strlen($conteudo),
+            'error' => UPLOAD_ERR_OK,
+            'type' => 'application/pdf',
+        ];
+    }
+
+    /** @return array<string,mixed>|null dados_json da última importação do usuário */
+    private function dadosJsonDaImportacao(int $userId): ?array
+    {
+        $stmt = $this->pdo()->prepare(
+            'SELECT dados_json FROM importacoes_extrato WHERE usuario_id = ? ORDER BY id DESC LIMIT 1'
+        );
+        $stmt->execute([$userId]);
+        $valor = $stmt->fetchColumn();
+        return $valor === false ? null : (array) json_decode((string) $valor, true);
+    }
+
+    /**
+     * Com credencial configurada, PDF vai ao Gemini (transporte fake) e
+     * os movimentos gravados vêm da resposta do modelo, com fonte=gemini.
+     */
+    public function testPdfComGeminiConfiguradoGravaMovimentosEFonteGemini(): void
+    {
+        $credencialAnterior = getenv('GOOGLE_APPLICATION_CREDENTIALS') ?: null;
+        $modeloAnterior = getenv('GEMINI_MODEL') ?: null;
+        $credencialPath = tempnam(sys_get_temp_dir(), 'gemini_cred_') . '.json';
+        try {
+            // Credencial fake completa (chave RSA gerada no teste) — o
+            // serviço valida os campos antes de chamar o transporte fake.
+            $chave = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+            $this->assertNotFalse($chave);
+            $exportada = '';
+            $this->assertTrue(openssl_pkey_export($chave, $exportada));
+            file_put_contents($credencialPath, json_encode([
+                'type' => 'service_account',
+                'project_id' => 'projeto-teste',
+                'private_key_id' => 'fake',
+                'private_key' => $exportada,
+                'client_email' => 'teste@projeto-teste.iam.gserviceaccount.com',
+                'token_uri' => 'https://oauth2.googleapis.com/token',
+            ]));
+            putenv('GOOGLE_APPLICATION_CREDENTIALS=' . $credencialPath);
+            putenv('GEMINI_MODEL=gemini-3.5-flash-lite');
+
+            $corpo = json_encode([
+                'candidates' => [[
+                    'finishReason' => 'STOP',
+                    'content' => ['parts' => [['text' => json_encode([
+                        'saldo_inicial_centavos' => 100000,
+                        'saldo_final_centavos' => null,
+                        'lancamentos' => [
+                            ['data' => '02/01/2026', 'descricao' => 'PIX RECEBIDO', 'valor_centavos' => 50000],
+                            ['data' => '03/01/2026', 'descricao' => 'PADARIA', 'valor_centavos' => -2500],
+                        ],
+                    ])]]],
+                ]],
+            ]);
+            $gemini = new \App\Services\GeminiExtratoService(new \App\Services\GeminiCliente(
+                gerar: static fn(string $url, string $jsonBody, string $token): array => ['status' => 200, 'body' => $corpo],
+                obterToken: static fn(string $tokenUrl, string $assertion): array => [
+                    'status' => 200,
+                    'body' => json_encode(['access_token' => 'token-fake', 'expires_in' => 3600]),
+                ],
+            ));
+
+            $userId = $this->criarUsuario('gemini@teste.local');
+            $contaId = $this->criarConta($userId);
+            $servico = new ImportacaoExtratoService($gemini);
+            $resultado = $servico->importar($userId, $contaId, $this->uploadPdf('%PDF-1.4 fake'));
+
+            $this->assertTrue($resultado['success'], json_encode($resultado));
+            $this->assertSame(2, $this->totalLancamentos($userId, $contaId));
+            $dados = $this->dadosJsonDaImportacao($userId);
+            $this->assertNotNull($dados);
+            $this->assertSame('gemini', $dados['fonte']);
+            $this->assertSame('gemini-3.5-flash-lite', $dados['modelo']);
+            $this->assertSame('pdf', $dados['formato']);
+            $this->assertSame(147500, (int) $dados['saldo_final_centavos']); // 1000,00 + 500,00 - 25,00
+        } finally {
+            if ($credencialAnterior === null) {
+                putenv('GOOGLE_APPLICATION_CREDENTIALS');
+            } else {
+                putenv('GOOGLE_APPLICATION_CREDENTIALS=' . $credencialAnterior);
+            }
+            if ($modeloAnterior === null) {
+                putenv('GEMINI_MODEL');
+            } else {
+                putenv('GEMINI_MODEL=' . $modeloAnterior);
+            }
+            if (is_file($credencialPath)) {
+                unlink($credencialPath);
+            }
+        }
+    }
+
+    /** Sem credencial configurada, PDF segue para o parser local (e falha sem texto extraível). */
+    public function testPdfSemCredencialUsaParserLocal(): void
+    {
+        $credencialAnterior = getenv('GOOGLE_APPLICATION_CREDENTIALS') ?: null;
+        try {
+            putenv('GOOGLE_APPLICATION_CREDENTIALS');
+            $userId = $this->criarUsuario('semgemini@teste.local');
+            $contaId = $this->criarConta($userId);
+            $resultado = $this->importacao->importar($userId, $contaId, $this->uploadPdf('%PDF-1.4 sem texto extraível'));
+            $this->assertFalse($resultado['success']);
+            $this->assertArrayHasKey('arquivo', $resultado['errors']);
+            $this->assertSame(0, $this->totalLancamentos($userId, $contaId));
+        } finally {
+            if ($credencialAnterior !== null) {
+                putenv('GOOGLE_APPLICATION_CREDENTIALS=' . $credencialAnterior);
+            }
+        }
+    }
+
     public function testContaDeOutroUsuarioNaoImporta(): void
     {
         $dono = $this->criarUsuario('dono@teste.local');

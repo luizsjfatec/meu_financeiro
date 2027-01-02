@@ -37,14 +37,16 @@ final class ImportacaoExtratoService
     private ImportacaoExtratoRepository $importacoes;
     private CategoriaRepository $categorias;
     private PDO $pdo;
+    private GeminiExtratoService $gemini;
 
-    public function __construct()
+    public function __construct(?GeminiExtratoService $gemini = null)
     {
         $this->contas = new ContaRepository();
         $this->lancamentos = new LancamentoRepository();
         $this->importacoes = new ImportacaoExtratoRepository();
         $this->categorias = new CategoriaRepository();
         $this->pdo = Database::connection();
+        $this->gemini = $gemini ?? new GeminiExtratoService();
     }
 
     /**
@@ -146,8 +148,19 @@ final class ImportacaoExtratoService
             return $this->falha($conteudo, $contaId);
         }
 
+        $fonte = 'parser';
+        $modelo = null;
         try {
-            $decodificado = ExtratoParser::parse($conteudo, (string) ($arquivo['name'] ?? 'extrato'));
+            if (str_starts_with($conteudo, '%PDF') && GeminiExtratoService::isConfigured()) {
+                // PDF via Gemini: o arquivo é enviado a um serviço
+                // externo (Vertex AI); a conferência de saldos e a
+                // deduplicação abaixo valem igual ao parser local.
+                $decodificado = $this->gemini->converter($conteudo, 'application/pdf');
+                $fonte = 'gemini';
+                $modelo = $this->gemini->modelo();
+            } else {
+                $decodificado = ExtratoParser::parse($conteudo, (string) ($arquivo['name'] ?? 'extrato'));
+            }
         } catch (InvalidArgumentException $e) {
             return $this->falha(['arquivo' => $e->getMessage()], $contaId);
         } catch (Throwable $e) {
@@ -157,6 +170,8 @@ final class ImportacaoExtratoService
 
         $dadosJson = json_encode([
             'formato' => $decodificado['formato'],
+            'fonte' => $fonte,
+            'modelo' => $modelo,
             'data_inicial' => $decodificado['data_inicial'],
             'data_final' => $decodificado['data_final'],
             'saldo_inicial_centavos' => $decodificado['saldo_inicial_centavos'],

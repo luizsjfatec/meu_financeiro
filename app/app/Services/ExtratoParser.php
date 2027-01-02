@@ -24,7 +24,10 @@ use ZipArchive;
  *   como CSV/XLSX. (parseXls permanece só para tabela HTML em chamadas
  *   diretas ao parser.)
  * - PDF só com texto extraível (Tj/TJ em streams FlateDecode);
- *   PDF escaneado (imagem) não tem OCR aqui e é recusado.
+ *   PDF escaneado (imagem) não tem OCR aqui e é recusado. Com conta de
+ *   serviço configurada, PDF desvia para GeminiExtratoService (Vertex AI);
+ *   a validação de saldos é compartilhada via concluir() (usado por
+ *   finalizar() e pelo serviço Gemini).
  */
 final class ExtratoParser
 {
@@ -831,12 +834,19 @@ final class ExtratoParser
 
     /* ---------------- Finalização ---------------- */
 
+    private static function finalizar(array $resultado): array
+    {
+        return self::concluir($resultado);
+    }
+
     /**
      * Deriva o saldo que falta a partir do outro + soma dos movimentos,
      * quando um dos dois é conhecido. Ordena período pela primeira/última
      * data real (arquivos podem vir fora de ordem dentro do extrato).
+     * Reutilizável por conversores externos (ex.: GeminiExtratoService):
+     * o array de entrada segue o formato de parse().
      */
-    private static function finalizar(array $resultado): array
+    public static function concluir(array $resultado): array
     {
         $lancamentos = $resultado['lancamentos'];
         $datas = array_column($lancamentos, 'data');
