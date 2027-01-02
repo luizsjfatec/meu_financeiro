@@ -344,7 +344,20 @@ Decisões já assumidas (confirmar no planejamento):
   XLSX (ZipArchive + XML), PDF só com texto extraível (Tj/TJ em streams
   FlateDecode — escaneado recusado). XLS (binário BIFF, o formato
   exportado pelo netbanking) está fora da lista de permitidos — exportar
-  como CSV/XLSX. Saldo inicial/final derivados quando um deles é
+  como CSV/XLSX. **PDF via Gemini (02/01/2027):** com conta de serviço
+  configurada (`GOOGLE_APPLICATION_CREDENTIALS`), PDF desvia para
+  `GeminiExtratoService` (Vertex AI, OAuth2 JWT, modelo
+  `gemini-3.5-flash-lite` via `GEMINI_MODEL`, endpoint global
+  `aiplatform.googleapis.com`): o modelo devolve JSON normalizado no
+  formato de `ExtratoParser::parse()` e a validação de saldos é a mesma
+  (`ExtratoParser::concluir()`, compartilhada com `finalizar()`).
+  `GeminiExtratoService` é só adaptador de domínio sobre `GeminiCliente`
+  (camada genérica de `generateContent`: OAuth2/JWT, cache de token,
+  `gerarJson()`/`gerarTexto()`) — reutilizável por outros recursos
+  (faturas de cartão, análise de orçamento). Sem credencial, PDF volta
+  ao parser local; XLS BIFF continua recusado (a API não aceita o
+  formato em nenhum mimeType). `dados_json` registra `fonte`
+  (`gemini`|`parser`) e `modelo`. Saldo inicial/final derivados quando um deles é
   conhecido (coluna saldo ou LEDGERBAL). O parser distingue saldo
   *informado* (SALDO ANTERIOR, cabeçalho, último saldo da coluna,
   LEDGERBAL) de saldo derivado e confere, quando os dois são

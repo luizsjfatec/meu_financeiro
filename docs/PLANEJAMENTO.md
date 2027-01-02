@@ -185,6 +185,13 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
       períodos importados — sem confundir com dias sem movimento dentro de
       períodos já importados; intervalo de datas só é lacuna quando o
       saldo inicial da próxima âncora difere do saldo final da anterior.
+- [x] **PDF via Gemini no Vertex AI** (feito em 02/01/2027): com conta de
+      serviço configurada (`GOOGLE_APPLICATION_CREDENTIALS`), PDF é
+      convertido pelo modelo `gemini-3.5-flash-lite` (OAuth2, sem API key)
+      e passa pela mesma conferência de saldos e deduplicação do parser
+      local; sem credencial, PDF usa o parser local. XLS binário (BIFF)
+      continua recusado — a API não aceita o formato. Ver
+      `app/doc/ARQUITETURA.md` (Contas e importação de extratos).
 
 ## 4. Objetivos acessórios
 
