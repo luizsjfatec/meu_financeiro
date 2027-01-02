@@ -56,6 +56,57 @@ final class LancamentoRepository
         return $stmt->fetchColumn() !== false;
     }
 
+    /**
+     * Lançamentos de extrato já existentes para o mesmo (data, valor) —
+     * candidatos a duplicado independente do formato original (chaves
+     * legadas `fitid:`/`mov:` não bloqueiam a detecção por equivalência
+     * data+valor+descrição normalizada no Service). Devolve id e
+     * descrição em ordem de inserção, para o Service poder manter as
+     * primeiras ocorrências e remover o excesso pré-existente.
+     *
+     * @return list<array{id:int, descricao:string}>
+     */
+    public function buscarEquivalentesExistentes(int $usuarioId, int $contaId, string $data, int $valorCentavos): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT id, descricao FROM lancamentos
+              WHERE usuario_id = :usuario_id AND conta_id = :conta_id
+                AND data = :data AND valor_centavos = :valor_centavos AND origem = 'extrato'
+              ORDER BY id"
+        );
+        $stmt->bindValue(':usuario_id', $usuarioId, PDO::PARAM_INT);
+        $stmt->bindValue(':conta_id', $contaId, PDO::PARAM_INT);
+        $stmt->bindValue(':data', $data, PDO::PARAM_STR);
+        $stmt->bindValue(':valor_centavos', $valorCentavos, PDO::PARAM_INT);
+        $stmt->execute();
+        return array_values(array_map(
+            static fn (array $linha): array => ['id' => (int) $linha['id'], 'descricao' => (string) ($linha['descricao'] ?? '')],
+            $stmt->fetchAll(PDO::FETCH_ASSOC)
+        ));
+    }
+
+    /**
+     * Remove lançamentos de extrato da conta/usuário pelos ids (excesso
+     * de duplicatas pré-existentes detectado na reimportação). Devolve
+     * quantos foram removidos. Nunca toca em outras origens.
+     *
+     * @param list<int> $ids
+     */
+    public function deletarPorIds(int $usuarioId, int $contaId, array $ids): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return 0;
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->pdo->prepare(
+            "DELETE FROM lancamentos
+              WHERE usuario_id = ? AND conta_id = ? AND origem = 'extrato' AND id IN ($placeholders)"
+        );
+        $stmt->execute([$usuarioId, $contaId, ...$ids]);
+        return $stmt->rowCount();
+    }
+
     /** Remove todos os ajustes de sistema da conta (recalculados a cada importação). */
     public function deletarAjustesDaConta(int $contaId): void
     {

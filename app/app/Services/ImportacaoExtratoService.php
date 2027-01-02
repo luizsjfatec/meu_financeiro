@@ -17,7 +17,9 @@ use Throwable;
 
 /**
  * Importação de extratos: decodifica o arquivo, lança os movimentos em
- * `lancamentos` (sem duplicar sobrepostos), registra o controle em
+ * `lancamentos` (sem duplicar sobrepostos; a reimportação também remove
+ * cópias pré-existentes excedentes, mantendo as primeiras por chave
+ * canônica), registra o controle em
  * `importacoes_extrato` e reconcilia gaps de saldo entre âncoras
  * (saldo anterior manual + importações) com lançamentos de ajuste.
  *
@@ -51,7 +53,12 @@ final class ImportacaoExtratoService
      * os períodos faltantes entre âncoras (base manual + importações).
      * A lacuna é o intervalo entre o fim coberto e o início da
      * próxima âncora — dias sem movimento dentro de um período
-     * importado não geram lacuna.
+     * importado não geram lacuna. Intervalo de datas entre âncoras
+     * só é lacuna quando o saldo_inicial da próxima âncora difere do
+     * saldo_final da anterior: saldo igual prova continuidade (o
+     * saldo_inicial é o saldo após o último movimento anterior,
+     * mesmo que o primeiro movimento do arquivo seja dias depois).
+     * Sem saldo registrado, vale só a comparação de datas.
      *
      * @param array<string,mixed>|null $conta conta (data_inicio e saldo_anterior_centavos)
      * @param array<int,array<string,mixed>> $importacoes linhas de importacoes_extrato
@@ -69,14 +76,21 @@ final class ImportacaoExtratoService
         );
 
         $fimCoberto = null;
+        $saldoFinalAnterior = null;
         if ($conta !== null && !empty($conta['data_inicio']) && isset($conta['saldo_anterior_centavos'])) {
             $fimCoberto = (new DateTimeImmutable((string) $conta['data_inicio']))
                 ->modify('-1 day')->format('Y-m-d');
+            $saldoFinalAnterior = (int) $conta['saldo_anterior_centavos'];
         }
 
         $lacunas = [];
         foreach ($datadas as $importacao) {
-            if ($fimCoberto !== null && $importacao['data_inicial'] > (new DateTimeImmutable($fimCoberto))->modify('+1 day')->format('Y-m-d')) {
+            $saldoContinua = $saldoFinalAnterior !== null
+                && isset($importacao['saldo_inicial_centavos'])
+                && $importacao['saldo_inicial_centavos'] !== null
+                && (int) $importacao['saldo_inicial_centavos'] === $saldoFinalAnterior;
+            if (!$saldoContinua && $fimCoberto !== null
+                && $importacao['data_inicial'] > (new DateTimeImmutable($fimCoberto))->modify('+1 day')->format('Y-m-d')) {
                 $lacunas[] = [
                     'inicio' => (new DateTimeImmutable($fimCoberto))->modify('+1 day')->format('Y-m-d'),
                     'fim' => (new DateTimeImmutable((string) $importacao['data_inicial']))->modify('-1 day')->format('Y-m-d'),
@@ -84,6 +98,10 @@ final class ImportacaoExtratoService
             }
             if ($fimCoberto === null || $importacao['data_final'] > $fimCoberto) {
                 $fimCoberto = (string) $importacao['data_final'];
+                $saldoFinalAnterior = isset($importacao['saldo_final_centavos'])
+                    && $importacao['saldo_final_centavos'] !== null
+                    ? (int) $importacao['saldo_final_centavos']
+                    : null;
             }
         }
 
@@ -168,18 +186,70 @@ final class ImportacaoExtratoService
 
             $inseridos = 0;
             $duplicados = 0;
+            $removidos = 0;
             $ocorrencias = [];
+            $equivalentesNoBanco = [];
+            $inseridosNestaImportacao = [];
+            // Quantas vezes cada chave canônica aparece NESTE arquivo:
+            // é o teto legítimo de ocorrências. Se o banco já tem mais
+            // cópias equivalentes do que o arquivo (duplicata gravada por
+            // importação anterior, ex.: OFX sobre CSV), a reimportação
+            // mantém as primeiras e remove o excesso — a limpeza vale
+            // para qualquer formato, pois usa a mesma equivalência.
+            $totalPorChave = [];
             foreach ($decodificado['lancamentos'] as $movimento) {
-                $baseChave = $movimento['fitid'] !== null && $movimento['fitid'] !== ''
-                    ? 'fitid:' . $movimento['fitid']
-                    : 'mov:' . $movimento['data'] . ':' . $movimento['valor_centavos'] . ':'
-                        . mb_strtolower(preg_replace('/\s+/', ' ', trim($movimento['descricao'])) ?? '');
+                $chaveContagem = 'mov:' . $movimento['data'] . ':' . $movimento['valor_centavos'] . ':'
+                    . self::normalizarDescricaoParaDedup($movimento['descricao']);
+                $totalPorChave[$chaveContagem] = ($totalPorChave[$chaveContagem] ?? 0) + 1;
+            }
+            foreach ($decodificado['lancamentos'] as $movimento) {
+                // Chave canônica independente do formato: data + valor +
+                // descrição normalizada (minúsculas, sem acento/pontuação,
+                // espaços colapsados). FITID do OFX não serve como chave:
+                // o mesmo movimento num CSV/TXT não tem FITID, e a chave
+                // `fitid:` nunca colidia com a chave `mov:` — o OFX
+                // reimportado sobre o CSV duplicava tudo.
+                $baseChave = 'mov:' . $movimento['data'] . ':' . $movimento['valor_centavos'] . ':'
+                    . self::normalizarDescricaoParaDedup($movimento['descricao']);
                 // Movimentos idênticos no mesmo arquivo (ex.: dois juros
                 // de 0,04 no mesmo dia) são lançamentos distintos: a
                 // ocorrência dentro do lote distingue a chave, e a
                 // reimportação do mesmo arquivo gera as mesmas chaves.
                 $ocorrencia = ($ocorrencias[$baseChave] ?? 0) + 1;
                 $ocorrencias[$baseChave] = $ocorrencia;
+                if (!array_key_exists($baseChave, $equivalentesNoBanco)) {
+                    $equivalentes = [];
+                    foreach ($this->lancamentos->buscarEquivalentesExistentes(
+                        $usuarioId, $contaId, $movimento['data'], $movimento['valor_centavos']
+                    ) as $existente) {
+                        if (self::normalizarDescricaoParaDedup($existente['descricao']) === self::normalizarDescricaoParaDedup($movimento['descricao'])) {
+                            $equivalentes[] = $existente;
+                        }
+                    }
+                    // Excesso pré-existente: mais cópias no banco do que
+                    // ocorrências neste arquivo. Mantém as primeiras (por
+                    // id) e remove o resto, ainda dentro da transação —
+                    // se a conferência final falhar, o rollback restaura.
+                    // Movimentos idênticos legítimos dentro do arquivo
+                    // (totalPorChave > 1) não são removidos.
+                    if (count($equivalentes) > ($totalPorChave[$baseChave] ?? 1)) {
+                        $excesso = array_slice($equivalentes, $totalPorChave[$baseChave] ?? 1);
+                        $removidos += $this->lancamentos->deletarPorIds(
+                            $usuarioId, $contaId, array_column($excesso, 'id')
+                        );
+                        $equivalentesNoBanco[$baseChave] = $totalPorChave[$baseChave] ?? 1;
+                    } else {
+                        $equivalentesNoBanco[$baseChave] = count($equivalentes);
+                    }
+                }
+                // Equivalentes já existentes (incluindo lançamentos legados
+                // com chave fitid:/mov:) ocupam as primeiras ocorrências:
+                // a ocorrência N só é nova se exceder o total já presente.
+                $jaPresentes = $equivalentesNoBanco[$baseChave] + ($inseridosNestaImportacao[$baseChave] ?? 0);
+                if ($ocorrencia <= $jaPresentes) {
+                    $duplicados++;
+                    continue;
+                }
                 $chave = $ocorrencia > 1 ? $baseChave . '#' . $ocorrencia : $baseChave;
                 if ($this->lancamentos->inserir(
                     $usuarioId,
@@ -193,9 +263,29 @@ final class ImportacaoExtratoService
                     $chave
                 )) {
                     $inseridos++;
+                    $inseridosNestaImportacao[$baseChave] = ($inseridosNestaImportacao[$baseChave] ?? 0) + 1;
                 } else {
                     $duplicados++;
                 }
+            }
+
+            // Conferência final, dentro da transação: todo movimento do
+            // arquivo foi inserido ou reconhecido como duplicado, e — se o
+            // arquivo informou os dois saldos — saldo inicial + soma dos
+            // movimentos do arquivo bate com o saldo final informado.
+            // Falha aqui desfaz tudo (rollback), incluindo a linha de
+            // importacoes_extrato criada acima.
+            $somaArquivo = array_sum(array_column($decodificado['lancamentos'], 'valor_centavos'));
+            if (
+                $inseridos + $duplicados !== count($decodificado['lancamentos'])
+                || (!empty($decodificado['saldo_inicial_informado']) && !empty($decodificado['saldo_final_informado'])
+                    && $decodificado['saldo_inicial_centavos'] !== null && $decodificado['saldo_final_centavos'] !== null
+                    && $decodificado['saldo_inicial_centavos'] + $somaArquivo !== $decodificado['saldo_final_centavos'])
+            ) {
+                $this->pdo->rollBack();
+                return $this->falha([
+                    'arquivo' => 'Os saldos do arquivo não conferem com os lançamentos importados. Importação cancelada; nenhum lançamento foi gravado.',
+                ], $contaId);
             }
 
             // Captura de base do extrato mais antigo: vale quando a conta
@@ -233,7 +323,8 @@ final class ImportacaoExtratoService
         }
 
         $aviso = 'Extrato importado: ' . $inseridos . ' lançamento(s) lançado(s)'
-            . ($duplicados > 0 ? ', ' . $duplicados . ' duplicado(s) ignorado(s)' : '') . '.';
+            . ($duplicados > 0 ? ', ' . $duplicados . ' duplicado(s) ignorado(s)' : '')
+            . ($removidos > 0 ? ', ' . $removidos . ' duplicata(s) pré-existente(s) removida(s)' : '') . '.';
         return ['success' => true, 'errors' => [], 'old' => [], 'aviso' => $aviso];
     }
 
@@ -327,6 +418,27 @@ final class ImportacaoExtratoService
             return (int) $filho['id'];
         }
         return $this->categorias->create($usuarioId, $paiId, 'Ajuste de extrato', $this->categorias->proximaOrdem($usuarioId, $paiId));
+    }
+
+    /**
+     * Normalização para equivalência entre formatos: minúsculas, sem
+     * acentos, pontuação vira espaço e sequências de espaço colapsam —
+     * "Conta Luz - Cpfl" (CSV) e "Conta Luz Cpfl" (OFX), "Salário" e
+     * "Salario" caem na mesma chave.
+     */
+    private static function normalizarDescricaoParaDedup(string $descricao): string
+    {
+        $s = mb_strtolower($descricao);
+        $s = strtr($s, [
+            'á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a',
+            'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+            'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i',
+            'ó' => 'o', 'ò' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o',
+            'ú' => 'u', 'ù' => 'u', 'û' => 'u', 'ü' => 'u',
+            'ç' => 'c', 'ñ' => 'n',
+        ]);
+        $s = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $s) ?? '';
+        return trim(preg_replace('/\s+/', ' ', $s) ?? '');
     }
 
     /** @return string|array<string,string> conteúdo do arquivo ou mapa de erros */

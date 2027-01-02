@@ -176,6 +176,106 @@ final class ImportacaoExtratoServiceTest extends TestCaseBase
         $this->assertArrayHasKey('arquivo', $resultado['errors']);
     }
 
+    public function testOfxSobreCsvComMesmosMovimentosNaoDuplica(): void
+    {
+        $userId = $this->criarUsuario('csv-ofx@teste.local');
+        $contaId = $this->criarConta($userId);
+
+        // CSV mar/abr com SALDO ANTERIOR: inicial -4.494,64, final 471,49.
+        // Descrições com acento e separador " - ".
+        $csv = "Data;Descrição;Valor;Saldo\n"
+            . "27/02/2026;SALDO ANTERIOR;;-4.494,64\n"
+            . "03/03/2026;Salário;5.000,00;505,36\n"
+            . "04/03/2026;Conta Luz - Cpfl;-33,87;471,49\n";
+        $r1 = $this->importacao->importar($userId, $contaId, $this->uploadCsv($csv));
+        $this->assertTrue($r1['success'], json_encode($r1));
+
+        // OFX do mesmo período (FITIDs novos, descrições sem acento nem
+        // separador), saldo final igual ao do CSV.
+        $ofx = "OFXHEADER:100\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS>"
+            . "<LEDGERBAL><BALAMT>471.49</BALAMT></LEDGERBAL>"
+            . "<BANKTRANLIST>"
+            . "<STMTTRN><DTPOSTED>20260303<TRNAMT>5000.00<NAME>Salario<FITID>ofx-1</STMTTRN>"
+            . "<STMTTRN><DTPOSTED>20260304<TRNAMT>-33.87<NAME>Conta Luz Cpfl<FITID>ofx-2</STMTTRN>"
+            . "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>";
+        $r2 = $this->importacao->importar($userId, $contaId, $this->uploadArquivo($ofx, 'extrato.ofx'));
+        $this->assertTrue($r2['success'], json_encode($r2));
+        $this->assertStringContainsString('2 duplicado(s) ignorado(s)', $r2['aviso'] ?? '');
+        $this->assertSame(2, $this->totalLancamentos($userId, $contaId));
+    }
+
+    public function testImportacaoComSaldosDivergentesNaoGravaNada(): void
+    {
+        $userId = $this->criarUsuario('divergente@teste.local');
+        $contaId = $this->criarConta($userId);
+
+        $csv = "Data;Descrição;Valor;Saldo\n"
+            . "31/12/25;SALDO ANTERIOR;;1.000,00\n"
+            . "01/01/2026;Salário;5.000,00;999,00\n";
+
+        $resultado = $this->importacao->importar($userId, $contaId, $this->uploadCsv($csv));
+
+        $this->assertFalse($resultado['success']);
+        $this->assertArrayHasKey('arquivo', $resultado['errors']);
+        $this->assertSame(0, $this->totalLancamentos($userId, $contaId));
+    }
+
+    public function testReimportacaoRemoveDuplicataPreExistenteMantendoPrimeira(): void
+    {
+        $userId = $this->criarUsuario('limpeza@teste.local');
+        $contaId = $this->criarConta($userId);
+
+        $csv = "Data;Descrição;Valor;Saldo\n"
+            . "27/02/2026;SALDO ANTERIOR;;-4.494,64\n"
+            . "03/03/2026;Salário;5.000,00;505,36\n"
+            . "04/03/2026;Conta Luz - Cpfl;-33,87;471,49\n";
+        $this->assertTrue($this->importacao->importar($userId, $contaId, $this->uploadCsv($csv))['success']);
+        $this->assertSame(2, $this->totalLancamentos($userId, $contaId));
+
+        // Simula duplicata gravada por importação legada (chave fitid:,
+        // descrição sem acento) sobre o mesmo movimento do CSV.
+        $this->pdo()->prepare(
+            "INSERT INTO lancamentos (usuario_id, conta_id, categoria_id, data, descricao, valor_centavos, origem, importacao_id, chave_dedup)
+             VALUES (?, ?, NULL, '2026-03-03', 'Salario', 500000, 'extrato', NULL, 'fitid:legado-salario')"
+        )->execute([$userId, $contaId]);
+        $this->assertSame(3, $this->totalLancamentos($userId, $contaId));
+
+        $ofx = "OFXHEADER:100\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS>"
+            . "<LEDGERBAL><BALAMT>471.49</BALAMT></LEDGERBAL>"
+            . "<BANKTRANLIST>"
+            . "<STMTTRN><DTPOSTED>20260303<TRNAMT>5000.00<NAME>Salario<FITID>ofx-1</STMTTRN>"
+            . "<STMTTRN><DTPOSTED>20260304<TRNAMT>-33.87<NAME>Conta Luz Cpfl<FITID>ofx-2</STMTTRN>"
+            . "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>";
+        $resultado = $this->importacao->importar($userId, $contaId, $this->uploadArquivo($ofx, 'extrato.ofx'));
+        $this->assertTrue($resultado['success'], json_encode($resultado));
+        $this->assertStringContainsString('2 duplicado(s) ignorado(s)', $resultado['aviso'] ?? '');
+        $this->assertStringContainsString('1 duplicata(s) pré-existente(s) removida(s)', $resultado['aviso'] ?? '');
+        $this->assertSame(2, $this->totalLancamentos($userId, $contaId));
+
+        // A cópia mantida é a mais antiga (a do CSV, com acento).
+        $stmt = $this->pdo()->prepare(
+            "SELECT descricao FROM lancamentos WHERE usuario_id = ? AND conta_id = ? AND data = '2026-03-03'"
+        );
+        $stmt->execute([$userId, $contaId]);
+        $this->assertSame('Salário', $stmt->fetchColumn());
+    }
+
+    public function testMovimentosIdenticosNoArquivoNaoSaoColapsadosNaReimportacao(): void
+    {
+        $userId = $this->criarUsuario('identicos@teste.local');
+        $contaId = $this->criarConta($userId);
+
+        $csv = "Data;Descrição;Valor;Saldo\n"
+            . "01/01/2026;Salário;5.000,00;5.000,00\n"
+            . "02/01/2026;Rendimento;0,04;5.000,04\n"
+            . "02/01/2026;Rendimento;0,04;5.000,08\n";
+        $this->assertTrue($this->importacao->importar($userId, $contaId, $this->uploadCsv($csv))['success']);
+        $this->assertSame(3, $this->totalLancamentos($userId, $contaId));
+
+        $this->assertTrue($this->importacao->importar($userId, $contaId, $this->uploadCsv($csv))['success']);
+        $this->assertSame(3, $this->totalLancamentos($userId, $contaId));
+    }
+
     public function testContaDeOutroUsuarioNaoImporta(): void
     {
         $dono = $this->criarUsuario('dono@teste.local');

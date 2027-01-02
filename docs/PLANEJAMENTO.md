@@ -165,9 +165,13 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
       **Feito em 30/12/2026:** CSV, TXT, OFX, XLSX e PDF com texto
       extraível; controle da importação em
       `importacoes_extrato` (conteúdo bruto + JSON decodificado);
-      duplicidade evitada por chave única (FITID ou data+valor+descrição);
-      gap entre saldos gera lançamento de ajuste (categoria
-      Ajustes/Ajuste de extrato) e é removido quando preenchido.
+      duplicidade evitada por chave canônica independente do formato
+      (data+valor+descrição normalizada, sem acento/pontuação — FITID
+      não é usado como chave); saldos inicial/final informados no arquivo
+      são conferidos durante a importação e a reimportação remove
+      duplicatas pré-existentes; gap entre saldos gera lançamento de
+      ajuste (categoria Ajustes/Ajuste de extrato) e é removido quando
+      preenchido.
 - [x] **Tela direta de importar extrato** (`/importar-extrato`, feito em
       31/12/2026): listbox só com o apelido das contas + upload, sem exibir
       os dados completos da conta; acessível pelo acesso rápido da home e
@@ -179,7 +183,8 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
       ainda não foi importado nenhum extrato na conta) e os períodos
       faltantes ("falta período X a Y"), calculados pelos intervalos entre
       períodos importados — sem confundir com dias sem movimento dentro de
-      períodos já importados.
+      períodos já importados; intervalo de datas só é lacuna quando o
+      saldo inicial da próxima âncora difere do saldo final da anterior.
 
 ## 4. Objetivos acessórios
 

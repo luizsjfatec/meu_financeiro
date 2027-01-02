@@ -345,11 +345,28 @@ Decisões já assumidas (confirmar no planejamento):
   FlateDecode — escaneado recusado). XLS (binário BIFF, o formato
   exportado pelo netbanking) está fora da lista de permitidos — exportar
   como CSV/XLSX. Saldo inicial/final derivados quando um deles é
-  conhecido (coluna saldo ou LEDGERBAL).
-- **Dedup:** chave = FITID (OFX) ou data+valor+descrição normalizada,
-  com índice de ocorrência para movimentos idênticos no mesmo arquivo;
-  reimportar o mesmo extrato não duplica lançamentos. O upload é
-  registrado em `importacoes_extrato` mesmo quando tudo é duplicado.
+  conhecido (coluna saldo ou LEDGERBAL). O parser distingue saldo
+  *informado* (SALDO ANTERIOR, cabeçalho, último saldo da coluna,
+  LEDGERBAL) de saldo derivado e confere, quando os dois são
+  informados, `saldo_inicial + soma dos movimentos == saldo_final`;
+  divergência cancela a importação antes de gravar (ex.: PDFs cujo
+  saldo da coluna não é saldo corrente geral).
+- **Dedup:** chave canônica independente do formato = data+valor+
+  descrição normalizada (minúsculas, sem acento/pontuação, espaços
+  colapsados), com índice de ocorrência para movimentos idênticos no
+  mesmo arquivo. FITID do OFX é preservado no parse, mas não é chave:
+  antes, `fitid:` nunca colidia com `mov:`, e importar o OFX sobre um
+  CSV/TXT já importado duplicava todos os movimentos. A detecção
+  também compara (data, valor, descrição normalizada) com os
+  lançamentos já existentes, cobrindo chaves legadas `fitid:`/`mov:`;
+  reimportar o mesmo período em qualquer formato não duplica — e
+  remove cópias pré-existentes excedentes (mais cópias no banco do que
+  ocorrências no arquivo), mantendo as primeiras por id, dentro da
+  mesma transação. O upload
+  é registrado em `importacoes_extrato` mesmo quando tudo é duplicado.
+  Ao final da importação (dentro da transação) confere-se que todo
+  movimento foi inserido ou reconhecido como duplicado e que os
+  saldos informados conferem; falha desfaz tudo (rollback).
 - **Gap → ajuste:** âncoras = saldo anterior manual + importações com
   saldos, ordenadas por `data_inicial`. A cada importação os ajustes de
   sistema da conta são recalculados do zero: para cada par consecutivo
@@ -381,7 +398,10 @@ Decisões já assumidas (confirmar no planejamento):
   (`MAX(data_final)`) e períodos faltantes — intervalos entre períodos
   importados contíguos, incluindo o início da conta quando há saldo
   anterior definido; dias sem movimento dentro de um período importado
-  não geram lacuna. Exibido nas duas telas como "Último registro
+  não geram lacuna. Intervalo de datas entre âncoras só é lacuna quando
+  o `saldo_inicial` da próxima âncora difere do `saldo_final` da
+  anterior — saldo igual prova continuidade, mesmo sem movimento nos
+  dias entre os períodos. Exibido nas duas telas como "Último registro
   importado: DD/MM/AAAA" / "Nenhum extrato importado ainda nesta conta."
   e "Falta período X a Y". Na tela de contas, o status vai em
   `data-status` do botão de editar e é renderizado pelo `App.js`.

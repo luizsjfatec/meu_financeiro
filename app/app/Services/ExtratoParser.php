@@ -31,7 +31,11 @@ final class ExtratoParser
     /**
      * @return array{formato:string, data_inicial:?string, data_final:?string,
      *               saldo_inicial_centavos:?int, saldo_final_centavos:?int,
+     *               saldo_inicial_informado:bool, saldo_final_informado:bool,
      *               lancamentos:list<array{data:string, descricao:string, valor_centavos:int, fitid:?string, saldo_centavos:?int}>}
+     * Os flags `_informado` distinguem saldo lido do arquivo (SALDO ANTERIOR,
+     * cabeçalho, último saldo da coluna, LEDGERBAL) de saldo derivado em
+     * finalizar() por outro saldo + soma dos movimentos.
      */
     public static function parse(string $conteudo, string $nomeArquivo): array
     {
@@ -97,9 +101,11 @@ final class ExtratoParser
         $cabecalho = self::buscarSaldosNoTexto($texto);
         if ($cabecalho['inicial'] !== null) {
             $resultado['saldo_inicial_centavos'] = $cabecalho['inicial'];
+            $resultado['saldo_inicial_informado'] = true;
         }
         if ($cabecalho['final'] !== null) {
             $resultado['saldo_final_centavos'] = $cabecalho['final'];
+            $resultado['saldo_final_informado'] = true;
         }
         return self::finalizar($resultado);
     }
@@ -266,17 +272,21 @@ final class ExtratoParser
 
         $saldoInicial = $saldoAnteriorLinha;
         $saldoFinal = null;
+        $saldoFinalInformado = false;
         if ($colunas !== [] && ($colunas['saldo'] ?? null) !== null) {
             $comSaldo = array_values(array_filter(
                 $lancamentos,
                 static fn ($m) => $m['saldo_centavos'] !== null
             ));
             if ($comSaldo !== []) {
+                // Sem linha SALDO ANTERIOR, o inicial derivado do primeiro
+                // saldo - valor não é saldo informado do arquivo.
                 if ($saldoInicial === null) {
                     $primeiro = $comSaldo[0];
                     $saldoInicial = $primeiro['saldo_centavos'] - $primeiro['valor_centavos'];
                 }
                 $saldoFinal = $comSaldo[count($comSaldo) - 1]['saldo_centavos'];
+                $saldoFinalInformado = true;
             }
         }
 
@@ -286,6 +296,8 @@ final class ExtratoParser
             'data_final' => $lancamentos[count($lancamentos) - 1]['data'],
             'saldo_inicial_centavos' => $saldoInicial,
             'saldo_final_centavos' => $saldoFinal,
+            'saldo_inicial_informado' => $saldoAnteriorLinha !== null,
+            'saldo_final_informado' => $saldoFinalInformado,
             'lancamentos' => $lancamentos,
         ];
     }
@@ -475,6 +487,10 @@ final class ExtratoParser
             'data_final' => $lancamentos[count($lancamentos) - 1]['data'],
             'saldo_inicial_centavos' => null,
             'saldo_final_centavos' => $saldoFinal,
+            // OFX traz só o saldo final (LEDGERBAL/AVAILBAL): o inicial é
+            // sempre derivado em finalizar(), nunca informado.
+            'saldo_inicial_informado' => false,
+            'saldo_final_informado' => $saldoFinal !== null,
             'lancamentos' => $lancamentos,
         ]);
     }
@@ -668,6 +684,7 @@ final class ExtratoParser
         }
         $lancamentos = [];
         $saldoInicial = null;
+        $saldoInicialInformado = false;
         foreach ($datadas as $idx => $linha) {
             $data = self::parseData($linha['itens'][0]['texto']);
             if ($data === null) {
@@ -707,6 +724,7 @@ final class ExtratoParser
             if (self::normalizarTexto($descricao) === 'saldo anterior' || self::normalizarTexto($descricao) === 'saldo inicial') {
                 if ($saldo !== null) {
                     $saldoInicial = $saldo;
+                    $saldoInicialInformado = true;
                 }
                 continue;
             }
@@ -731,6 +749,8 @@ final class ExtratoParser
         $saldoFinal = null;
         $comSaldo = array_values(array_filter($lancamentos, static fn ($m) => $m['saldo_centavos'] !== null));
         if ($comSaldo !== []) {
+            // Sem linha SALDO ANTERIOR, o inicial derivado do primeiro
+            // saldo - valor não é saldo informado do arquivo.
             if ($saldoInicial === null) {
                 $saldoInicial = $comSaldo[0]['saldo_centavos'] - $comSaldo[0]['valor_centavos'];
             }
@@ -742,6 +762,8 @@ final class ExtratoParser
             'data_final' => $lancamentos[count($lancamentos) - 1]['data'],
             'saldo_inicial_centavos' => $saldoInicial,
             'saldo_final_centavos' => $saldoFinal,
+            'saldo_inicial_informado' => $saldoInicialInformado,
+            'saldo_final_informado' => $comSaldo !== [],
             'lancamentos' => $lancamentos,
         ]);
     }
@@ -820,11 +842,32 @@ final class ExtratoParser
         $datas = array_column($lancamentos, 'data');
         $resultado['data_inicial'] = min($datas);
         $resultado['data_final'] = max($datas);
+        $resultado['saldo_inicial_informado'] = (bool) ($resultado['saldo_inicial_informado'] ?? false);
+        $resultado['saldo_final_informado'] = (bool) ($resultado['saldo_final_informado'] ?? false);
         $soma = array_sum(array_column($lancamentos, 'valor_centavos'));
         if ($resultado['saldo_inicial_centavos'] === null && $resultado['saldo_final_centavos'] !== null) {
             $resultado['saldo_inicial_centavos'] = $resultado['saldo_final_centavos'] - $soma;
         } elseif ($resultado['saldo_final_centavos'] === null && $resultado['saldo_inicial_centavos'] !== null) {
             $resultado['saldo_final_centavos'] = $resultado['saldo_inicial_centavos'] + $soma;
+        }
+        // Conferência de saldos informados: quando o arquivo traz inicial
+        // E final, saldo_inicial + soma dos movimentos tem de bater com o
+        // saldo final. Divergência significa que a leitura não representa
+        // o arquivo — recusar aqui impede gravar movimentos e âncoras
+        // errados (a importação é abortada antes de qualquer escrita).
+        if (
+            $resultado['saldo_inicial_informado'] && $resultado['saldo_final_informado']
+            && $resultado['saldo_inicial_centavos'] !== null && $resultado['saldo_final_centavos'] !== null
+            && $resultado['saldo_inicial_centavos'] + $soma !== $resultado['saldo_final_centavos']
+        ) {
+            throw new InvalidArgumentException(
+                'Os saldos do arquivo não conferem com os movimentos lidos: saldo inicial '
+                . Moeda::format($resultado['saldo_inicial_centavos'])
+                . ' + soma dos movimentos ' . Moeda::format((int) $soma)
+                . ' = ' . Moeda::format($resultado['saldo_inicial_centavos'] + (int) $soma)
+                . ', mas o saldo final do arquivo é ' . Moeda::format($resultado['saldo_final_centavos'])
+                . '. Importação cancelada; nenhum lançamento foi gravado.'
+            );
         }
         return $resultado;
     }

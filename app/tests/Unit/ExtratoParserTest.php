@@ -155,5 +155,36 @@ final class ExtratoParserTest extends TestCase
         $this->assertSame('xyz-2', $resultado['lancamentos'][0]['fitid']);
         $this->assertSame(40000, $resultado['saldo_final_centavos']);
         $this->assertSame(80000, $resultado['saldo_inicial_centavos']);
+        // OFX informa só o final: inicial é derivado, não informado.
+        $this->assertFalse($resultado['saldo_inicial_informado']);
+        $this->assertTrue($resultado['saldo_final_informado']);
+    }
+
+    public function testCsvComSaldosInformadosDivergentesLancaExcecao(): void
+    {
+        // SALDO ANTERIOR 1.000,00 + 2.900,00 - 3.500,00 = 400,00, mas a
+        // coluna de saldo termina em 999,00: leitura não confere com o arquivo.
+        $csv = "Data;Histórico;Docto.;Crédito (R$);Débito (R$);Saldo (R$)\n"
+            . "31/12/25;SALDO ANTERIOR;;;;\"1.000,00\";\n"
+            . "05/01/26;Pix Recebido;0655218;\"2.900,00\";;\"3.900,00\";\n"
+            . "06/01/26;Pix Enviado;1734115;;\"-3.500,00\";\"999,00\";\n";
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/não conferem/');
+        ExtratoParser::parse($csv, 'extrato.csv');
+    }
+
+    public function testCsvComSaldosInformadosConferentesPassa(): void
+    {
+        $csv = "Data;Descrição;Valor;Saldo\n"
+            . "31/12/25;SALDO ANTERIOR;;1.000,00\n"
+            . "01/01/2026;Salário;5.000,00;6.000,00\n";
+
+        $resultado = ExtratoParser::parse($csv, 'extrato.csv');
+
+        $this->assertTrue($resultado['saldo_inicial_informado']);
+        $this->assertTrue($resultado['saldo_final_informado']);
+        $this->assertSame(100000, $resultado['saldo_inicial_centavos']);
+        $this->assertSame(600000, $resultado['saldo_final_centavos']);
     }
 }

@@ -14,8 +14,10 @@ implementados e validados no container:
 - Categorias por usuário em dois níveis (`/categorias`), organizadas por
   ordem, para receitas e despesas.
 - Contas bancárias (`/contas`), saldo calculado e importação de extratos
-  CSV, TXT, OFX, XLSX e PDF com texto. Importações são deduplicadas e podem
-  gerar ajustes de saldo para períodos sem cobertura.
+  CSV, TXT, OFX, XLSX e PDF com texto. Importações são deduplicadas por
+  chave independente do formato (data + valor + descrição normalizada),
+  conferem os saldos inicial/final informados no arquivo e podem gerar
+  ajustes de saldo para períodos sem cobertura.
 - Tela `/importar-extrato`, ligada à edição de contas, ao acesso rápido e aos
   menus desktop e mobile. Mostra último período importado e lacunas entre
   importações.

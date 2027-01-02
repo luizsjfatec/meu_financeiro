@@ -15,10 +15,15 @@ use PHPUnit\Framework\TestCase;
  */
 final class ImportacaoExtratoStatusTest extends TestCase
 {
-    /** @return array{data_inicial:?string, data_final:?string} */
-    private function imp(?string $inicial, ?string $final): array
+    /** @return array{data_inicial:?string, data_final:?string, saldo_inicial_centavos:?int, saldo_final_centavos:?int} */
+    private function imp(?string $inicial, ?string $final, ?int $saldoInicial = null, ?int $saldoFinal = null): array
     {
-        return ['data_inicial' => $inicial, 'data_final' => $final];
+        return [
+            'data_inicial' => $inicial,
+            'data_final' => $final,
+            'saldo_inicial_centavos' => $saldoInicial,
+            'saldo_final_centavos' => $saldoFinal,
+        ];
     }
 
     public function testSemImportacoes(): void
@@ -95,6 +100,43 @@ final class ImportacaoExtratoStatusTest extends TestCase
         $conta = ['data_inicio' => '2026-01-01', 'saldo_anterior_centavos' => null];
         $r = ImportacaoExtratoService::resumirImportacoes($conta, [$this->imp('2026-01-10', '2026-01-20')]);
         $this->assertSame([], $r['lacunas']);
+    }
+
+    public function testGapDeDatasComSaldoInicialIgualAoSaldoFinalAnteriorNaoGeraLacuna(): void
+    {
+        $r = ImportacaoExtratoService::resumirImportacoes(null, [
+            $this->imp('2026-02-01', '2026-02-27', 100000, -449464),
+            $this->imp('2026-03-03', '2026-04-29', -449464, -245718),
+        ]);
+        $this->assertSame([], $r['lacunas']);
+        $this->assertSame('2026-04-29', $r['ultima_data']);
+    }
+
+    public function testGapDeDatasComSaldoInicialDiferenteGeraLacuna(): void
+    {
+        $r = ImportacaoExtratoService::resumirImportacoes(null, [
+            $this->imp('2026-02-01', '2026-02-27', 100000, -449464),
+            $this->imp('2026-03-03', '2026-04-29', -449000, -245718),
+        ]);
+        $this->assertSame([['inicio' => '2026-02-28', 'fim' => '2026-03-02']], $r['lacunas']);
+    }
+
+    public function testAncoraBaseComSaldoInicialIgualNaoGeraLacuna(): void
+    {
+        $conta = ['data_inicio' => '2026-01-01', 'saldo_anterior_centavos' => 10000];
+        $r = ImportacaoExtratoService::resumirImportacoes($conta, [
+            $this->imp('2026-01-10', '2026-01-20', 10000, 20000),
+        ]);
+        $this->assertSame([], $r['lacunas']);
+    }
+
+    public function testAncoraBaseComSaldoInicialDiferenteGeraLacuna(): void
+    {
+        $conta = ['data_inicio' => '2026-01-01', 'saldo_anterior_centavos' => 10000];
+        $r = ImportacaoExtratoService::resumirImportacoes($conta, [
+            $this->imp('2026-01-10', '2026-01-20', 9999, 20000),
+        ]);
+        $this->assertSame([['inicio' => '2026-01-01', 'fim' => '2026-01-09']], $r['lacunas']);
     }
 
     public function testImportacoesSemDatasSaoIgnoradas(): void
