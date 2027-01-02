@@ -68,6 +68,7 @@ $router->post('/cartoes/editar', [CartaoController::class, 'update']);
 // acesso direto devolve a página completa)
 $router->get('/lancamentos', [LancamentoController::class, 'index']);
 $router->post('/lancamentos', [LancamentoController::class, 'store']);
+$router->post('/lancamentos/editar', [LancamentoController::class, 'update']);
 
 // Importar extrato (fragmento AJAX no #area-operacao da home;
 // acesso direto devolve a página completa)

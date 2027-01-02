@@ -66,4 +66,10 @@ final class Moeda
         return $sinal . 'R$ ' . number_format(intdiv($abs, 100), 0, '', '.')
             . ',' . str_pad((string) ($abs % 100), 2, '0', STR_PAD_LEFT);
     }
+
+    /** Formata centavos no padrão pt-BR sem prefixo monetário. */
+    public static function formatNumero(int $centavos): string
+    {
+        return str_replace('R$ ', '', self::format($centavos));
+    }
 }

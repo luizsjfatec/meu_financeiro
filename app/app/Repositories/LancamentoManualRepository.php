@@ -57,4 +57,19 @@ final class LancamentoManualRepository
         $parcela->execute(['evento' => $eventoId, 'numero' => $numero, 'vencimento' => $vencimento,
             'valor' => $valor, 'lancamento' => $lancamentoId]);
     }
+
+    public function atualizarConta(int $usuarioId, int $id, int $contaId, string $data, int $valor, ?string $descricao, ?int $categoriaId): void
+    {
+        $stmt = $this->pdo->prepare("UPDATE lancamentos SET conta_id=:conta, data=:data, valor_centavos=:valor, descricao=:descricao, categoria_id=:categoria WHERE id=:id AND usuario_id=:uid AND origem <> 'previsao_cartao'");
+        $stmt->execute(['conta'=>$contaId,'data'=>$data,'valor'=>$valor,'descricao'=>$descricao ?? 'Lançamento manual','categoria'=>$categoriaId,'id'=>$id,'uid'=>$usuarioId]);
+    }
+
+    public function substituirEvento(int $usuarioId, int $eventoId, int $cartaoId, string $data, int $valor, int $parcelas, ?string $descricao, ?int $categoriaId): void
+    {
+        $ids = $this->pdo->prepare('SELECT lancamento_id FROM parcelas_cartao_previstas WHERE evento_cartao_id=:id');
+        $ids->execute(['id'=>$eventoId]);
+        foreach ($ids->fetchAll(PDO::FETCH_COLUMN) as $lancamentoId) $this->pdo->prepare('DELETE FROM lancamentos WHERE id=:id AND usuario_id=:uid')->execute(['id'=>$lancamentoId,'uid'=>$usuarioId]);
+        $stmt=$this->pdo->prepare('UPDATE eventos_cartao SET cartao_id=:cartao,data=:data,valor_centavos=:valor,quantidade_parcelas=:parcelas,descricao=:descricao,categoria_id=:categoria WHERE id=:id AND usuario_id=:uid');
+        $stmt->execute(['cartao'=>$cartaoId,'data'=>$data,'valor'=>$valor,'parcelas'=>$parcelas,'descricao'=>$descricao,'categoria'=>$categoriaId,'id'=>$eventoId,'uid'=>$usuarioId]);
+    }
 }

@@ -9,6 +9,27 @@ use PHPUnit\Framework\TestCase;
 
 final class LancamentoPainelTest extends TestCase
 {
+    public function testFiltrosHistoricosMantemListboxesDeContaECartaoDisponiveis(): void
+    {
+        ob_start();
+        View::partial('lancamentos', 'painel', [
+            'contas' => [['id' => 4, 'apelido' => 'Corrente']],
+            'cartoes' => [['id' => 8, 'descricao' => 'Principal']],
+            'categorias' => [], 'filtros' => ['tipo' => 'conta'], 'historico' => [],
+            'errors' => [], 'old' => [],
+        ]);
+        $html=(string)ob_get_clean();
+        $this->assertStringContainsString('name="fonte_conta_id"', $html);
+        $this->assertStringContainsString('name="fonte_cartao_id"', $html);
+        $this->assertStringContainsString('>Principal</option>', $html);
+        $this->assertStringContainsString('data-form="lancamento-historico-filtros"', $html);
+        $this->assertStringContainsString('data-action="toggle-lancamento-form"', $html);
+        $this->assertStringContainsString('Resumo mensal</label>', $html);
+        $this->assertStringContainsString('Resumo por subcategoria</label>', $html);
+        $this->assertLessThan(strpos($html, '<table'), strpos($html, 'data-lancamento-form hidden'));
+        $this->assertStringContainsString('<th class="alinhado-direita">Receita</th>', $html);
+    }
+
     public function testCategoriasOrdenadasComPrimeiraPrincipalESubcategoriaSelecionadas(): void
     {
         ob_start();
@@ -60,9 +81,9 @@ final class LancamentoPainelTest extends TestCase
         $this->assertStringContainsString('class="lancamento-referencia"', $html);
         $this->assertStringContainsString('class="lancamento-parcelas"', $html);
         $this->assertStringContainsString('>Parcelas</label>', $html);
-        $this->assertStringContainsString('value="cartao" checked', $html);
-        $this->assertStringNotContainsString('value="conta" checked', $html);
-        $this->assertLessThan(strpos($html, 'value="conta"'), strpos($html, 'value="cartao"'));
+        $this->assertStringContainsString('name="tipo" value="conta" checked', $html);
+        $this->assertStringNotContainsString('name="tipo" value="cartao" checked', $html);
+        $this->assertLessThan(strpos($html, 'name="tipo_historico" value="cartao"'), strpos($html, 'name="tipo_historico" value="conta"'));
         $this->assertStringContainsString('<label for="lancamento-valor">Valor</label>', $html);
         $this->assertStringContainsString('data-action="toggle-valor-info"', $html);
         $this->assertStringContainsString('role="tooltip" hidden', $html);

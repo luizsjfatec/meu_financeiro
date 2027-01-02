@@ -24,6 +24,12 @@ implementados e validados no container:
   a tela preserva a data após salvar. Em conta, receita/despesa é escolhida
   separadamente. O valor aceita dígitos e formata centavos automaticamente
   (`123456` → `1.234,56`).
+- Histórico em `/lancamentos` com filtros de Conta/Cartão, período, categoria
+  e quatro modos de consulta. A seleção de filtros atualiza somente a área de
+  operação da home por AJAX; o cabeçalho e os menus permanecem visíveis. O
+  formulário abre no topo sob demanda, e duplo clique numa linha diária abre
+  edição. Valores nas tabelas usam alinhamento à direita e números pt-BR sem
+  o prefixo `R$`.
 - Lançamentos têm descrição opcional de até 30 caracteres e classificação
   opcional. Os seletores de categoria principal e subcategoria respeitam a
   ordem cadastrada; um único `categoria_id` guarda a opção escolhida e o pai
@@ -73,7 +79,7 @@ recusa qualquer banco cujo nome não contenha `test`.
 
 ## Próximos passos
 
-1. Listar e filtrar lançamentos; editar e excluir lançamentos existentes.
+1. Excluir lançamentos existentes.
 2. Relatórios de saldos, fluxo de caixa e faturas conciliadas com importações.
 3. Recorrências e simulações de previsão.
 4. Validar em aparelho/tela pequena e na máquina B; decidir deploy e URL

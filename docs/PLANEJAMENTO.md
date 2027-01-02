@@ -227,6 +227,21 @@ ponta no navegador (login e vínculo). Detalhes técnicos em
       Implementado em `docs/sql/005_eventos_cartao.sql` e
       `LancamentoService` (01/01/2027).
 
+### 4.3 Histórico de lançamentos
+
+- [x] `/lancamentos` apresenta Conta/Cartão, fonte Todos por padrão, período
+      do mês anterior ao próximo, ordem crescente/decrescente e filtros de
+      categoria pai/subcategoria.
+- [x] Cartão pode ser consultado pela data de registro ou pelo vencimento
+      de parcelas; há listagem diária e resumos mensais. Tabelas ficam com
+      largura automática e centralizadas.
+- [x] O formulário existente abre por Novo Lançamento e pode ser cancelado.
+      Duplo clique na listagem diária abre edição; em cartão, a parcela aponta
+      para o evento pai e salvar substitui as previsões numa transação.
+- [x] Na home, aplicar filtros atualiza só a área de operação por AJAX,
+      preservando cabeçalho e menus. O formulário abre no container superior;
+      as tabelas alinham valores à direita e exibem números sem `R$`.
+
 ## 5. Categorias em 2 níveis
 
 - [x] Cadastro de **categorias** (para receitas e despesas) em **2 níveis**:

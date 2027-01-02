@@ -302,6 +302,11 @@ Decisões já assumidas (confirmar no planejamento):
   mover são locais via JS delegado (`data-action`/`data-form`); o servidor
   revalida e devolve o painel. Formulários criados pelo JS usam o token CSRF
   de `<meta name="csrf">` do `layout/head`.
+- **Filtros em área AJAX:** filtros GET de painéis carregados na home usam
+  `data-form` e `App.submitAreaGetForm`; o JS serializa os controles na query,
+  envia `X-Requested-With: XMLHttpRequest` e substitui só `#area-operacao`.
+  O controller preserva a rota GET normal para acesso direto, que renderiza a
+  página completa com cabeçalho. Assim, aplicar filtros não remove a navegação.
 - **Ordenar na tela (só apresentação, não muda regra):** cada item tem
   botão de editar como ícone Font Awesome (`fa-pen-to-square`, CDN no
   `layout/head`). Ao lado de "+ Nova categoria" e de cada "+ Nova
@@ -506,6 +511,20 @@ usuário se ainda não existir.
 `View::assetUrl()` acrescenta o MD5 de `public/js/App.js` e
 `public/css/app.css` às URLs, para o navegador baixar o arquivo quando o
 conteúdo mudar, inclusive após um F5 simples.
+
+O painel também apresenta o histórico com filtros de fonte (Todos por
+padrão), período, ordem e categoria. Cartões podem ser consultados pela
+data da compra ou pelo vencimento de cada parcela. `LancamentoHistoricoRepository`
+mantém as consultas limitadas ao usuário autenticado. O formulário fica
+recolhido até ser solicitado e fica no container superior antes da tabela;
+Cancelar fecha o formulário e um salvamento concluído retorna ao painel
+fechado. O duplo clique numa linha diária abre edição, e uma parcela de cartão
+identifica o evento pai. Ao salvar uma compra de cartão, suas linhas previstas
+são substituídas dentro da transação. Os filtros na home são enviados por
+AJAX para substituir apenas `#area-operacao`, preservando o cabeçalho e os
+menus. As tabelas usam largura automática e ficam centralizadas; as colunas
+numéricas ficam alinhadas à direita e os valores são exibidos no padrão pt-BR
+sem o prefixo `R$`.
 
 Migrations: aplicar `docs/sql/005_eventos_cartao.sql`,
 `docs/sql/006_classificacao_lancamentos.sql` e

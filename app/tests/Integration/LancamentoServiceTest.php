@@ -7,11 +7,39 @@ namespace Tests\Integration;
 use App\Services\CartaoService;
 use App\Services\ContaService;
 use App\Services\LancamentoService;
+use App\Repositories\LancamentoHistoricoRepository;
 use PDO;
 use Tests\Support\TestCaseBase;
 
 final class LancamentoServiceTest extends TestCaseBase
 {
+    public function testHistoricoListaContasEParcelasDeCartaoPelosFiltrosDePeriodo(): void
+    {
+        $user=$this->criarUsuario('historico@teste.local'); $conta=$this->criarConta($user); $cartao=$this->criarCartao($user,$conta);
+        $service=new LancamentoService();
+        $this->assertTrue($service->registrar($user,['tipo'=>'conta','conta_id'=>(string)$conta,'data'=>'2026-12-12','valor'=>'12,00','natureza'=>'receita'])['success']);
+        $this->assertTrue($service->registrar($user,['tipo'=>'cartao','cartao_id'=>(string)$cartao,'data'=>'2026-12-12','valor'=>'90,00','parcelas'=>'3'])['success']);
+        $repo=new LancamentoHistoricoRepository();
+        $contas=$repo->buscar($user,['tipo'=>'conta','conta_id'=>0,'inicio'=>'2026-12-01','fim'=>'2026-12-31','ordem'=>'crescente']);
+        $this->assertCount(1,$contas); $this->assertSame(1200,(int)$contas[0]['valor_centavos']);
+        $this->assertSame(1200,$repo->saldoAte($user,'2026-12-31',$conta));
+        $parcelas=$repo->buscar($user,['tipo'=>'cartao','cartao_id'=>0,'cartao_modo'=>'vencimento','inicio'=>'2026-12-01','fim'=>'2027-03-31','ordem'=>'crescente']);
+        $this->assertCount(3,$parcelas); $this->assertSame(1,(int)$parcelas[0]['numero_parcela']);
+        $eventos=$repo->buscar($user,['tipo'=>'cartao','cartao_id'=>$cartao,'cartao_modo'=>'registro','inicio'=>'2026-12-01','fim'=>'2026-12-31','ordem'=>'decrescente']);
+        $this->assertCount(1,$eventos); $this->assertSame(3,(int)$eventos[0]['parcelas']);
+    }
+
+    public function testEdicaoDeEventoCartaoRefazParcelasPrevistas(): void
+    {
+        $user=$this->criarUsuario('edicao-evento@teste.local');$conta=$this->criarConta($user);$cartao=$this->criarCartao($user,$conta);$service=new LancamentoService();
+        $this->assertTrue($service->registrar($user,['tipo'=>'cartao','cartao_id'=>(string)$cartao,'data'=>'2026-12-12','valor'=>'90,00','parcelas'=>'3'])['success']);
+        $evento=(int)$this->pdo()->query('SELECT id FROM eventos_cartao')->fetchColumn();
+        $resultado=$service->editar($user,['id'=>$evento,'tipo'=>'cartao','cartao_id'=>(string)$cartao,'data'=>'2026-12-05','valor'=>'40,00','parcelas'=>'2','descricao'=>'Ajustado','sem_categoria'=>'1']);
+        $this->assertTrue($resultado['success'],json_encode($resultado));
+        $this->assertSame(-4000,(int)$this->pdo()->query('SELECT valor_centavos FROM eventos_cartao')->fetchColumn());
+        $this->assertSame(2,(int)$this->pdo()->query('SELECT count(*) FROM parcelas_cartao_previstas')->fetchColumn());
+        $this->assertSame(-4000,(int)$this->pdo()->query('SELECT sum(valor_centavos) FROM parcelas_cartao_previstas')->fetchColumn());
+    }
     private function criarConta(int $usuarioId): int
     {
         $this->assertTrue((new ContaService())->criar($usuarioId, ['apelido' => 'Corrente', 'tipo' => 'ContaCorrente'])['success']);

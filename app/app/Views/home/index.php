@@ -4,7 +4,7 @@ $menuMobile = [
     'sep',
     ['label' => 'Novo Lançamento', 'area' => '/lancamentos'],
     ['label' => 'Importar Extrato', 'area' => '/importar-extrato'],
-    ['label' => 'Lançamentos/Histórico', 'fake' => true],
+    ['label' => 'Lançamentos/Histórico', 'area' => '/lancamentos'],
     'sep',
     ['label' => 'Saldos', 'fake' => true],
     ['label' => 'Fluxo Caixa', 'fake' => true],
@@ -23,7 +23,7 @@ $menuDesktop = [
     ['label' => 'Lançamentos', 'children' => [
         ['label' => 'Novo', 'area' => '/lancamentos'],
         ['label' => 'Importar Extrato', 'area' => '/importar-extrato'],
-        ['label' => 'Histórico', 'fake' => true],
+        ['label' => 'Histórico', 'area' => '/lancamentos'],
         ['label' => 'Recorrentes', 'fake' => true],
     ]],
     ['label' => 'Cadastro', 'children' => [

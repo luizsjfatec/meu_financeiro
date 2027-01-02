@@ -22,6 +22,11 @@ Código PHP 8.4 da aplicação. Ler também o `../AGENTS.md` (raiz).
   por `data-*` (`data-action`/`data-group`, `data-form`, `data-validityrule`).
   Validação client-side é só UX — o Service valida de novo no servidor.
   CSS base mobile-first.
+- Formulários renderizados dentro de `#area-operacao` devem ser tratados pelo
+  `App.js` com `data-form` e atualizar somente essa área por AJAX; em GET, envie
+  `X-Requested-With: XMLHttpRequest` para o controller devolver o partial. Não
+  deixe filtros navegarem a página inteira, pois isso remove o cabeçalho e os
+  menus da home.
 - Sessão/CSRF: sessão no `Bootstrap` antes de qualquer saída; validar o token
   CSRF em todo POST e regenerar o id de sessão no login.
 - Nomes de variáveis de ambiente deste projeto prevalecem: `DB_PASSWORD`,

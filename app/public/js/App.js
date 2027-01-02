@@ -30,6 +30,39 @@ const App = {
             if (!event.target.closest('.lancamento-valor-campo')) {
                 this.closeValorInfo();
             }
+            const abrirLancamento = event.target.closest('[data-action="toggle-lancamento-form"]');
+            if (abrirLancamento) {
+                const topo = abrirLancamento.closest('[data-lancamentos-topo]');
+                const area = topo?.querySelector('[data-lancamento-form]');
+                if (area) area.hidden = !area.hidden;
+                if (area && !area.hidden) {
+                    const painel = topo;
+                    const tipoTopo = painel?.querySelector('.historico-filtros [name="tipo_historico"]:checked')?.value || 'conta';
+                    const fonteTopo = painel?.querySelector(`.historico-filtros [name="${tipoTopo === 'conta' ? 'fonte_conta_id' : 'fonte_cartao_id'}"]`)?.value || '0';
+                    const form = area.querySelector('[data-form^="lancamento-"]');
+                    if (form) {
+                        const tipo = form.querySelector(`[name="tipo"][value="${tipoTopo}"]`);
+                        if (tipo) { tipo.checked = true; tipo.dispatchEvent(new Event('change', { bubbles: true })); }
+                        if (fonteTopo !== '0') {
+                            const select = form.querySelector(`[name="${tipoTopo === 'conta' ? 'conta_id' : 'cartao_id'}"]`);
+                            if (select) select.value = fonteTopo;
+                        }
+                    }
+                }
+                if (area?.hidden) {
+                    const form = area.querySelector('[data-form^="lancamento-"]');
+                    if (form) {
+                        form.reset(); form.action = '/lancamentos'; form.dataset.form = 'lancamento-criar';
+                        form.querySelector('[name="id"]')?.remove(); form.querySelector('h3')?.remove();
+                        const submit = form.querySelector('[type="submit"]'); if (submit) submit.textContent = 'Salvar';
+                        const tipo = form.querySelector('[name="tipo"]:checked')?.value || 'conta'; form.dataset.tipo = tipo;
+                        form.querySelectorAll('[data-lancamento-tipo]').forEach((item) => { item.hidden = item.dataset.lancamentoTipo !== tipo; });
+                    }
+                }
+                abrirLancamento.textContent = area?.hidden ? 'Novo Lançamento' : 'Cancelar';
+                abrirLancamento.setAttribute('aria-expanded', area?.hidden ? 'false' : 'true');
+                return;
+            }
             const abrir = event.target.closest('[data-action="abrir-area"]');
             if (abrir) {
                 this.closeAllMenus();
@@ -112,7 +145,49 @@ const App = {
             }
         });
 
+        document.addEventListener('dblclick', (event) => {
+            const linha = event.target.closest('tr[data-action="editar-lancamento"]');
+            if (!linha) return;
+            const topo = linha.closest('.painel')?.querySelector('[data-lancamentos-topo]');
+            const botao = topo?.querySelector('[data-action="toggle-lancamento-form"]');
+            if (botao && botao.getAttribute('aria-expanded') !== 'true') botao.click();
+            const form = topo?.querySelector('[data-form="lancamento-criar"]');
+            if (!form) return;
+            form.action = '/lancamentos/editar';
+            form.dataset.form = 'lancamento-editar';
+            let id = form.querySelector('[name="id"]');
+            if (!id) { id = document.createElement('input'); id.type = 'hidden'; id.name = 'id'; form.append(id); }
+            id.value = linha.dataset.eventoId && linha.dataset.eventoId !== '0' ? linha.dataset.eventoId : linha.dataset.id;
+            form.querySelector(`[name="tipo"][value="${linha.dataset.tipo}"]`)?.click();
+            const fonte = linha.dataset.tipo === 'conta' ? form.querySelector('[name="conta_id"]') : form.querySelector('[name="cartao_id"]');
+            if (fonte) fonte.value = linha.dataset.fonteId;
+            if (linha.dataset.tipo === 'conta') form.querySelector(`[name="natureza"][value="${linha.dataset.natureza}"]`)?.click();
+            form.querySelector('[name="data"]').value = linha.dataset.data;
+            form.querySelector('[name="descricao"]').value = linha.dataset.descricao;
+            form.querySelector('[name="valor"]').value = App.formatarCentavos(Number(linha.dataset.valor));
+            form.querySelector('[name="parcelas"]').value = linha.dataset.parcelas;
+            const semCategoria = form.querySelector('[name="sem_categoria"]');
+            if (semCategoria) { semCategoria.checked = linha.dataset.categoria === '0'; semCategoria.dispatchEvent(new Event('change', { bubbles: true })); }
+            const categoria = form.querySelector('[name="categoria_id"]');
+            if (categoria && linha.dataset.categoria !== '0') {
+                categoria.value = linha.dataset.categoriaPai;
+                categoria.dispatchEvent(new Event('change', { bubbles: true }));
+                const subcategoria = form.querySelector('[name="subcategoria_id"]');
+                if (subcategoria && linha.dataset.categoria !== linha.dataset.categoriaPai) subcategoria.value = linha.dataset.categoria;
+            }
+            const titulo = form.querySelector('h3');
+            if (!titulo) form.insertAdjacentHTML('afterbegin', '<h3>Editar Lançamento</h3>');
+            const submit = form.querySelector('[type="submit"]'); if (submit) submit.textContent = 'Salvar alterações';
+        });
+
         document.addEventListener('change', (event) => {
+            if (event.target.matches('.historico-filtros [name="tipo_historico"]')) {
+                const form = event.target.closest('.historico-filtros');
+                form?.querySelectorAll('[data-fonte-historico]').forEach((item) => { item.hidden = item.dataset.fonteHistorico !== event.target.value; });
+                const modo = form?.querySelector('[data-modo-cartao]');
+                if (modo) modo.hidden = event.target.value !== 'cartao';
+                return;
+            }
             if (event.target.matches('[data-action="toggle-sem-categoria"]')) {
                 const form = event.target.closest('form');
                 const selects = form?.querySelector('[data-categorias-lancamento]');
@@ -120,6 +195,14 @@ const App = {
                 return;
             }
             if (event.target.matches('[data-category-parent]')) {
+                if (event.target.matches('[name="filtro_categoria_id"]')) {
+                    const form = event.target.closest('.historico-filtros');
+                    const wrapper = form?.querySelector('[data-filtro-subcategoria]');
+                    const child = form?.querySelector('[name="filtro_subcategoria_id"]');
+                    if (wrapper) wrapper.hidden = event.target.value === '0';
+                    if (child) { child.value = '0'; child.querySelectorAll('option[data-parent-id]').forEach((option) => { option.hidden = option.dataset.parentId !== event.target.value; }); }
+                    return;
+                }
                 this.atualizarSubcategorias(event.target);
                 return;
             }
@@ -701,19 +784,45 @@ const App = {
         field.setSelectionRange(field.value.length, field.value.length);
     },
 
+    formatarCentavos(valor) {
+        return (Math.abs(valor) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+
     async submitAreaForm(form) {
         const parentId = form.querySelector('input[name="parent_id"]')?.value || null;
         try {
+            const body = new FormData(form);
+            if (form.matches('[data-form^="lancamento-"]')) {
+                form.closest('.painel')?.querySelectorAll('.historico-filtros [name]').forEach((field) => {
+                    if ((field.type !== 'radio' && field.type !== 'checkbox') || field.checked) body.set(field.name, field.value);
+                });
+            }
             const response = await fetch(form.action, {
                 method: 'POST',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                body: new FormData(form),
+                body,
             });
             if (!response.ok) throw new Error('Falha ao salvar (' + response.status + ')');
             // O servidor devolve o painel recarregado (com erro inline se falhar).
             this.replaceArea(await response.text(), parentId);
         } catch (error) {
             this.showAreaError('Não foi possível salvar agora. Tente de novo.');
+        }
+    },
+
+    async submitAreaGetForm(form) {
+        try {
+            const query = new URLSearchParams(new FormData(form)).toString();
+            const url = form.action + (query ? '?' + query : '');
+            if (!this.areaOperacao()) {
+                window.location.assign(url);
+                return;
+            }
+            const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!response.ok) throw new Error('Falha ao filtrar (' + response.status + ')');
+            this.replaceArea(await response.text());
+        } catch (error) {
+            this.showAreaError('Não foi possível aplicar os filtros agora. Tente de novo.');
         }
     },
 
@@ -823,6 +932,8 @@ const App = {
         'cartao-editar': (form) => App.submitAreaForm(form),
         'importar-extrato': (form) => App.submitAreaForm(form),
         'lancamento-criar': (form) => App.submitAreaForm(form),
+        'lancamento-editar': (form) => App.submitAreaForm(form),
+        'lancamento-historico-filtros': (form) => App.submitAreaGetForm(form),
     },
 };
 

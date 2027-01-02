@@ -125,4 +125,48 @@ final class LancamentoService
         }
         return ['success' => true, 'errors' => [], 'old' => ['data' => $data]];
     }
+
+    public function editar(int $usuarioId, array $input): array
+    {
+        $tipo = (string)($input['tipo'] ?? 'conta'); $id=(int)($input['id']??0);
+        $data=trim((string)($input['data']??'')); $centavos=Moeda::parse((string)($input['valor']??''));
+        $descricao=trim((string)($input['descricao']??'')); $parcelas=filter_var($input['parcelas']??'1',FILTER_VALIDATE_INT);
+        $errors=[];
+        if ($id<1 || !in_array($tipo,['conta','cartao'],true)) $errors['geral']='Registro inválido.';
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/',$data) || !checkdate((int)substr($data,5,2),(int)substr($data,8,2),(int)substr($data,0,4)) || $data>(new DateTimeImmutable('today'))->format('Y-m-d')) $errors['data']='Informe uma data válida que não seja futura.';
+        if ($centavos===null || $centavos===0) $errors['valor']='Informe um valor diferente de zero.';
+        if (mb_strlen($descricao)>30) $errors['descricao']='A descrição precisa ter no máximo 30 caracteres.';
+        $categoriaId=null;
+        if (!in_array((string)($input['sem_categoria']??''),['1','on','true'],true)) {
+            $categoriaPai=(int)($input['categoria_id']??0); $subcategoria=(int)($input['subcategoria_id']??0);
+            if($categoriaPai>0){$pai=$this->categorias->buscar($usuarioId,$categoriaPai);if($pai===null || $pai['parent_id']!==null)$errors['categoria_id']='Selecione uma categoria principal válida.';else $categoriaId=$categoriaPai;}
+            if($subcategoria>0){$sub=$this->categorias->buscar($usuarioId,$subcategoria);if($sub===null || (int)$sub['parent_id']!==$categoriaPai)$errors['subcategoria_id']='Selecione uma subcategoria válida.';else $categoriaId=$subcategoria;}
+        }
+        if ($tipo==='conta') {
+            $contaId=(int)($input['conta_id']??0); $conta=$this->contas->findByIdForUser($contaId,$usuarioId);
+            if ($conta===null) $errors['conta_id']='Selecione uma conta válida.';
+        } else {
+            $cartaoId=(int)($input['cartao_id']??0); $cartao=$this->cartoes->findByIdForUser($cartaoId,$usuarioId);
+            if ($cartao===null) $errors['cartao_id']='Selecione um cartão válido.';
+            if ($parcelas===false || $parcelas<1 || $parcelas>120) $errors['parcelas']='Informe entre 1 e 120 parcelas.';
+        }
+        if ($errors!==[]) return ['success'=>false,'errors'=>$errors,'old'=>$input];
+        $pdo=Database::connection();
+        try {
+            $pdo->beginTransaction();
+            if ($tipo==='conta') {
+                $this->lancamentos->atualizarConta($usuarioId,$id,$contaId,$data,abs((int)$centavos)*(($input['natureza']??'despesa')==='receita'?1:-1),$descricao ?: null,$categoriaId);
+            } else {
+                $valor=-abs((int)$centavos);
+                $this->lancamentos->substituirEvento($usuarioId,$id,$cartaoId,$data,$valor,(int)$parcelas,$descricao ?: null,$categoriaId);
+                $base=intdiv(abs($valor),(int)$parcelas); $resto=abs($valor)%(int)$parcelas;
+                $compra=new DateTimeImmutable($data); $ano=(int)$compra->format('Y');$mes=(int)$compra->format('n');
+                if ((int)$compra->format('j')>(int)$cartao['dia_fechamento']) {$mes++;if($mes>12){$mes=1;$ano++;}}
+                $catPai=$this->categorias->garantirCategoria($usuarioId,null,'Cartões');$catFatura=$this->categorias->garantirCategoria($usuarioId,$catPai,'Fatura Agrupada');
+                for($i=0;$i<(int)$parcelas;$i++){$m=$mes+$i;$a=$ano+intdiv($m-1,12);$m=(($m-1)%12)+1;$ultimo=(int)(new DateTimeImmutable(sprintf('%04d-%02d-01',$a,$m)))->format('t');$v=sprintf('%04d-%02d-%02d',$a,$m,min((int)$cartao['dia_pagto'],$ultimo));$desc=$descricao?:'Fatura '.$cartao['descricao'];$this->lancamentos->criarParcela($id,$i+1,$v,-($base+($i<$resto?1:0)),$usuarioId,(int)$cartao['conta_id'],$desc.' ('.($i+1).'/'.$parcelas.')',$catFatura);}
+            }
+            $pdo->commit();
+        } catch (\Throwable $e) { if($pdo->inTransaction())$pdo->rollBack();error_log('Falha ao editar lançamento: '.$e->getMessage());return ['success'=>false,'errors'=>['geral'=>'Não foi possível salvar agora. Tente de novo.'],'old'=>$input]; }
+        return ['success'=>true,'errors'=>[],'old'=>[]];
+    }
 }
